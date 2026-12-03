@@ -10,18 +10,18 @@ import 'push_input.dart';
 
 // New, separate SENSOR INTERIM copy of Treasure Hunt.
 // Do not replace treasure_hunt_interim_adapt.dart.
-// NFC data arrives from ESP32 over USB serial through a localhost-only Python bridge (port 5051).
+// Raw Hall/FSR data uses interim_demo_server.py on Raspberry Pi port 5051.
 //
 // ===========================================================================
 // MRC Scale Definition for Stroke Muscle Evaluation (Grades 3 to 5)
 // ===========================================================================
 enum MrcLevel {
   mrc3(3, 'MRC 3', 'Against Gravity',
-      'Target hold time: 0.6s | Moderate resistance'),
+      'Target hold time: 0.6s | Timed demo'),
   mrc4(4, 'MRC 4', 'Against Resistance',
-      'Target hold time: 0.8s | Increased muscle resistance'),
+      'Target hold time: 0.8s | Timed demo'),
   mrc5(5, 'MRC 5', 'Normal Strength',
-      'Target hold time: 1.0s | Maximum endurance and muscle force');
+      'Target hold time: 1.0s | Timed demo');
 
   final int level;
   final String label;
@@ -37,7 +37,7 @@ enum MrcLevel {
 }
 
 // ===========================================================================
-// Random Forest Machine Learning Engine for Adaptive Difficulty
+// Rule-based decision tree ensemble for cumulative progression
 // ===========================================================================
 class PatientPerformanceFeatures {
   final double completionRate;
@@ -112,6 +112,11 @@ class DecisionTreeNode {
 class RandomForestResult {
   final MrcLevel recommendedMrcLevel;
   final double progressToNextLevel; // 0.0 to 1.0
+  final double previousProgress;
+  final double proficiency;
+  final int direction;
+  final bool scored;
+  double get progressChange => progressToNextLevel - previousProgress;
   final int votesUp;
   final int votesStay;
   final int votesDown;
@@ -121,6 +126,10 @@ class RandomForestResult {
   RandomForestResult({
     required this.recommendedMrcLevel,
     required this.progressToNextLevel,
+    required this.previousProgress,
+    required this.proficiency,
+    required this.direction,
+    required this.scored,
     required this.votesUp,
     required this.votesStay,
     required this.votesDown,
@@ -223,7 +232,10 @@ class RandomForestClassifier {
     ));
   }
 
-  RandomForestResult predict(PatientPerformanceFeatures features) {
+  RandomForestResult predict(PatientPerformanceFeatures features, {
+    required double previousProgress,
+    required bool eligible,
+  }) {
     int upVotes = 0;
     int stayVotes = 0;
     int downVotes = 0;
@@ -246,55 +258,41 @@ class RandomForestClassifier {
       delta = -1;
     }
 
-    int nextLevelInt = (features.currentMrcLevel + delta).clamp(3, 5).toInt();
-
-    MrcLevel recommendedLevel = MrcLevel.values.firstWhere(
-      (level) => level.level == nextLevelInt,
-      orElse: () => MrcLevel.mrc3,
-    );
-
-    double proficiency = (features.completionRate * 0.35) +
-        (features.fullPressRatio * 0.40) +
-        (features.accuracy * 0.25);
-
-    double voteFraction = upVotes / _trees.length;
-    double progressRatio = (proficiency * 0.5 + voteFraction * 0.5).clamp(0.0, 1.0);
-
-    final reasons = <String>[];
-    String headline = '';
-
-    final fullPct = (features.fullPressRatio * 100).toStringAsFixed(0);
-    final compPct = (features.completionRate * 100).toStringAsFixed(0);
-    final missPct = (features.noPressRatio * 100).toStringAsFixed(0);
-
-    if (delta > 0) {
-      headline = 'Promoted to Next Strength Tier';
-      reasons.add('High sustained muscle force: $fullPct% full press duration met threshold (>65%).');
-      reasons.add('Strong movement accuracy: $compPct% of navigation steps completed successfully.');
-      reasons.add('$upVotes of 5 Random Forest decision trees voted to increase difficulty.');
-    } else if (delta < 0) {
-      headline = 'Reduced Target Duration to Support Motor Control';
-      if (features.noPressRatio > 0.35) {
-        reasons.add('Fatigue or early release: $missPct% incomplete press attempts detected.');
-      }
-      if (features.fullPressRatio < 0.35) {
-        reasons.add('Sustained press strength ($fullPct%) was insufficient for current tier target.');
-      }
-      reasons.add('$downVotes of 5 Random Forest decision trees voted to lower target duration.');
-    } else {
-      headline = 'Maintain Current Level for Consolidation';
-      reasons.add('Consistent tile movement ($compPct% accuracy), consolidating muscle control.');
-      reasons.add('Full press duration ($fullPct%) is progressing towards advancement threshold (>65%).');
-      reasons.add('$stayVotes of 5 decision trees recommended consolidating strength.');
-    }
-
+    final proficiency = (features.completionRate * 0.35 +
+        features.fullPressRatio * 0.40 + features.accuracy * 0.25)
+        .clamp(0.0, 1.0).toDouble();
+    const maxChange = 0.10;
+    if (!eligible) delta = 0;
+    final change = delta == 1 ? maxChange * proficiency
+        : delta == -1 ? -maxChange * (1.0 - proficiency) : 0.0;
+    final progressRatio = (previousProgress + change)
+        .clamp(0.0, 1.0).toDouble();
+    final nextLevelInt = eligible && delta == 1 && progressRatio >= 1.0
+        ? min(5, features.currentMrcLevel + 1) : features.currentMrcLevel;
+    final recommendedLevel = MrcLevel.values.firstWhere(
+        (level) => level.level == nextLevelInt);
+    final reasons = <String>[
+      if (!eligible) 'Unscored test or insufficient attempts; progress unchanged.',
+      if (eligible) 'Votes: $upVotes increase, $stayVotes maintain, $downVotes decrease.',
+      if (eligible) 'Path completion: ${(features.completionRate * 100).toStringAsFixed(1)}%.',
+      if (eligible) 'Full presses: ${(features.fullPressRatio * 100).toStringAsFixed(1)}%.',
+      if (eligible) 'Successful attempts: ${(features.accuracy * 100).toStringAsFixed(1)}%.',
+      if (eligible) 'Longest success streak ratio: ${(features.comboRatio * 100).toStringAsFixed(1)}%.',
+      if (nextLevelInt > features.currentMrcLevel) 'Advancement available for clinician review.',
+      if (eligible && delta == -1 && progressRatio == 0) 'Review current exercise tier; no automatic downgrade.',
+    ];
     return RandomForestResult(
       recommendedMrcLevel: recommendedLevel,
       progressToNextLevel: progressRatio,
-      votesUp: upVotes,
-      votesStay: stayVotes,
-      votesDown: downVotes,
-      summaryHeadline: headline,
+      previousProgress: previousProgress,
+      proficiency: proficiency,
+      direction: delta,
+      scored: eligible,
+      votesUp: eligible ? upVotes : 0,
+      votesStay: eligible ? stayVotes : 0,
+      votesDown: eligible ? downVotes : 0,
+      summaryHeadline: !eligible ? 'Unscored session' : delta == 1
+          ? 'Increase progress' : delta == -1 ? 'Decrease progress' : 'Maintain progress',
       clinicalReasons: List<String>.unmodifiable(reasons),
     );
   }
@@ -406,7 +404,23 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
   List<LandmarkInfo> _landmarks = [];
 
   int _totalMoves = 0;
-  int _blockedAttempts = 0;
+  // Prototype: progress is scoped to this screen and one demo participant.
+  final Map<MrcLevel, double> _progressByTier = {};
+  bool _nfcTestMode = false;
+  bool _endedEarly = false;
+  int _successStreak = 0;
+  int _longestStreak = 0;
+  static const int _minimumAttempts = 5;
+
+  void _recordPress(PressResult result) {
+    _stats.add(result);
+    if (result == PressResult.none) {
+      _successStreak = 0;
+    } else {
+      _successStreak++;
+      _longestStreak = max(_longestStreak, _successStreak);
+    }
+  }
   String _judgment = '';
   Color _judgmentColor = Colors.white;
 
@@ -431,7 +445,7 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
     input.onUp = (lane, _) => _onUp(lane);
     _ticker = createTicker(_onTick);
     _generateMap();
-    // USB serial NFC test via local Raspberry Pi Python bridge; Hall/FSR polling remains disabled.
+    // NFC-only communication test. Hall/FSR polling is temporarily disabled.
     _pollNfc();
     _nfcTimer = Timer.periodic(
       const Duration(milliseconds: 200), (_) => _pollNfc());
@@ -486,10 +500,10 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
         _nfcError = '';
       });
 
-      if (newEvent && connected && uid == _expectedNfcUid &&
+      if (_nfcTestMode && newEvent && connected && uid == _expectedNfcUid &&
           _phase == _HuntPhase.playing) {
         // Temporary input mapping, NOT validated physical full-press quality.
-        _stats.add(PressResult.full);
+        _recordPress(PressResult.full);
         _attemptAutoMove(2, PressResult.full);
       }
     } catch (e) {
@@ -517,7 +531,7 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(_nfcConnected ? 'PN532 CONNECTED - USB NFC TEST' : 'USB SERIAL BRIDGE OFFLINE',
+          Text(_nfcConnected ? 'PN532 CONNECTED - NFC TEST' : 'NFC SERVER OFFLINE',
               style: TextStyle(color: color, fontWeight: FontWeight.bold)),
           Text('UID: ${_nfcUid.isEmpty ? "waiting" : _nfcUid}  |  New tag event = 2 tiles',
               style: const TextStyle(color: Colors.white70, fontSize: 11)),
@@ -594,7 +608,7 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
       });
 
       if (completedPress != null && _phase == _HuntPhase.playing) {
-        _stats.add(completedPress);
+        _recordPress(completedPress);
         if (completedPress == PressResult.half) {
           _attemptAutoMove(1, completedPress);
         } else if (completedPress == PressResult.full) {
@@ -822,7 +836,10 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
     setState(() {
       _stats.reset();
       _totalMoves = 0;
-      _blockedAttempts = 0;
+      _successStreak = 0;
+      _longestStreak = 0;
+      _lastMlResult = null;
+      _endedEarly = false;
       _judgment = '';
       _t = 0;
       _phase = _HuntPhase.playing;
@@ -886,7 +903,7 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
 
     final held = _t - start;
     final result = classifyNoteHold(held, _targetHoldSec);
-    _stats.add(result);
+    _recordPress(result);
 
     int steps = 0;
     if (result == PressResult.half) {
@@ -926,31 +943,34 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
   }
 
   void _finish({bool early = false}) {
+    if (_phase != _HuntPhase.playing) return;
+    _phase = _HuntPhase.done; // Guard against duplicate scoring / input callbacks.
+    _endedEarly = early;
     _ticker.stop();
     input.clear();
     _touchDownLanes.clear();
-
-    final successfulMoves = _totalMoves - _blockedAttempts;
-    final totalAttempts = _totalMoves;
-    final accuracy = totalAttempts > 0 ? successfulMoves / totalAttempts : 0.0;
-    final completionRate = early ? (totalAttempts > 0 ? successfulMoves / (totalAttempts + 5) : 0.0) : 1.0;
-
+    final total = _stats.total;
+    final accuracy = total > 0 ? (_stats.full + _stats.half) / total : 0.0;
+    final completionRate = _solutionPath.length > 1
+        ? _pathIndex / (_solutionPath.length - 1) : 0.0;
     final features = PatientPerformanceFeatures(
       completionRate: completionRate,
-      fullPressRatio: _stats.total > 0 ? _stats.full / _stats.total : 0.0,
-      halfPressRatio: _stats.total > 0 ? _stats.half / _stats.total : 0.0,
-      noPressRatio: _stats.total > 0 ? _stats.none / _stats.total : 0.0,
+      fullPressRatio: total > 0 ? _stats.full / total : 0.0,
+      halfPressRatio: total > 0 ? _stats.half / total : 0.0,
+      noPressRatio: total > 0 ? _stats.none / total : 0.0,
       accuracy: accuracy,
-      comboRatio: accuracy,
+      comboRatio: total > 0 ? _longestStreak / total : 0.0,
       currentMrcLevel: _mrcLevel.level,
     );
-
-    _lastMlResult = _rfClassifier.predict(features);
-    _phase = _HuntPhase.done;
-
-    // Prototype only: do not save simulated or unvalidated press data
-    // into patient training history. The original game still records sessions.
-
+    final result = _rfClassifier.predict(features,
+      previousProgress: _progressByTier[_mrcLevel] ?? 0.0,
+      eligible: !_nfcTestMode && total >= _minimumAttempts,
+    );
+    setState(() {
+      _lastMlResult = result;
+      if (result.scored) _progressByTier[_mrcLevel] = result.progressToNextLevel;
+    });
+    // No patient record is written: this is a timed-input demonstration.
   }
 
   @override
@@ -1000,11 +1020,15 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
             style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
         const SizedBox(height: 10),
         const Text(
-          'Sensor Interim Mode:\n'
-          'USB NFC test: each new PN532 tag event moves 2 tiles. '
-          'SPACEBAR / tap remains a time-based fallback.',
+          'Timed-input demo: SPACEBAR / tap tests cumulative progression. '
+          'NFC test mode moves two tiles per tag and is not scored.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 15),
+        ),
+        SwitchListTile(
+          title: const Text('NFC communication test (unscored)'),
+          value: _nfcTestMode,
+          onChanged: (value) => setState(() => _nfcTestMode = value),
         ),
         const SizedBox(height: 16),
         Container(
@@ -1192,7 +1216,7 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
             ),
           ),
           const SizedBox(height: 8),
-          _nfcStatus(),
+          if (_nfcTestMode) _nfcStatus(),
           const SizedBox(height: 8),
           Expanded(
             child: ClipRRect(
@@ -1215,7 +1239,7 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
           const SizedBox(height: 8),
           pressStatsBar(_stats, dark: true),
           TextButton(
-            onPressed: () => setState(() => _finish(early: true)),
+            onPressed: () => _finish(early: true),
             child: const Text('End Session', style: TextStyle(color: Colors.white70)),
           ),
         ],
@@ -1330,7 +1354,7 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
 
   Widget _summary() {
     final recMrc = _lastMlResult?.recommendedMrcLevel ?? _mrcLevel;
-    final progressPct = ((_lastMlResult?.progressToNextLevel ?? 0.0) * 100).round();
+    final progressPct = ((_lastMlResult?.progressToNextLevel ?? 0.0) * 100).toStringAsFixed(1);
     final clinicalReasons = _lastMlResult?.clinicalReasons ?? const <String>[];
 
     return ListView(
@@ -1338,7 +1362,7 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
       children: [
         const Icon(Icons.stars_rounded, size: 72, color: Colors.amber),
         const SizedBox(height: 8),
-        const Text('Treasure Chest Opened!',
+        Text(_endedEarly ? 'Session Ended' : 'Treasure Chest Opened!',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
         const SizedBox(height: 16),
@@ -1383,7 +1407,7 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Recommended Tier: ${recMrc.label} (${recMrc.description})',
+                      'Recommended exercise tier: ${recMrc.label}',
                       style: const TextStyle(
                           color: Colors.amberAccent,
                           fontSize: 15,
@@ -1396,7 +1420,7 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Progress to Next Level',
+                  Text(_mrcLevel == MrcLevel.mrc5 ? 'Maintenance score' : 'Progress to Next Level',
                       style: TextStyle(color: Colors.grey.shade300, fontSize: 12)),
                   Text('$progressPct%',
                       style: const TextStyle(
@@ -1416,6 +1440,16 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
                 ),
               ),
               const SizedBox(height: 14),
+              if (_lastMlResult != null) ...[
+                Text(_lastMlResult!.summaryHeadline,
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                Text('Previous: ${(_lastMlResult!.previousProgress * 100).toStringAsFixed(1)}% | '
+                    'Change: ${(_lastMlResult!.progressChange * 100).toStringAsFixed(1)} points',
+                    style: const TextStyle(color: Colors.white)),
+                if (_lastMlResult!.scored)
+                  Text('Proficiency: ${(_lastMlResult!.proficiency * 100).toStringAsFixed(1)}%',
+                    style: const TextStyle(color: Colors.white)),
+              ],
               if (clinicalReasons.isNotEmpty) ...[
                 const Text('Key Assessment Factors:',
                     style: TextStyle(
@@ -1477,24 +1511,40 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
         ),
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 10),
-          child: Text('INTERIM PROTOTYPE: No session data is saved to patient training history. '
-              'Hall thresholds and MRC suggestions are not clinically validated.',
+          child: Text('DEMO ONLY: Progress is retained while this screen stays open. '
+              'Timed input is not a clinical MRC assessment. NFC tests are unscored.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.deepOrange, fontSize: 12)),
         ),
         const SizedBox(height: 20),
         FilledButton.icon(
-          onPressed: () {
-            setState(() {
-              _mrcLevel = recMrc;
-              _startGame();
-            });
-          },
+          onPressed: _startGame,
           icon: const Icon(Icons.replay),
-          label: Text('Play Again with ${recMrc.label}', style: const TextStyle(fontSize: 16)),
+          label: Text('Continue with ${_mrcLevel.label}', style: const TextStyle(fontSize: 16)),
           style: FilledButton.styleFrom(
               backgroundColor: kTeal, padding: const EdgeInsets.symmetric(vertical: 14)),
         ),
+        if (recMrc.level > _mrcLevel.level)
+          OutlinedButton(
+            onPressed: () async {
+              final approved = await showDialog<bool>(context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('Confirm demo tier advancement'),
+                  content: const Text('Clinician review is required for real exercise changes. '
+                    'This button changes only the software demo tier.'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+                    TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirm demo advancement')),
+                  ],
+                ),
+              );
+              if (!mounted || approved != true || _phase != _HuntPhase.done) return;
+              _mrcLevel = recMrc;
+              _progressByTier[recMrc] = 0.0;
+              _startGame();
+            },
+            child: Text('Review advancement to ${recMrc.label}'),
+          ),
       ],
     );
   }
