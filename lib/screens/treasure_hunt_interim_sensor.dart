@@ -1,17 +1,11 @@
-import 'dart:async';
-import 'dart:convert';
 import 'dart:math';
-import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import '../main.dart';
 import 'push_input.dart';
+import 'serial_sensor_service.dart';
 
-// New, separate SENSOR INTERIM copy of Treasure Hunt.
-// Do not replace treasure_hunt_interim_adapt.dart.
-// Raw Hall/FSR data uses interim_demo_server.py on Raspberry Pi port 5051.
-//
 // ===========================================================================
 // MRC Scale Definition for Stroke Muscle Evaluation (Grades 3 to 5)
 // ===========================================================================
@@ -34,6 +28,67 @@ enum MrcLevel {
     this.description,
     this.details,
   );
+}
+
+// ===========================================================================
+// 4-Direction Definitions (Mapped to 4 Sensor Channels & WASD)
+// ===========================================================================
+enum MoveDir {
+  up(0, 'W', 'UP', 0, -1, Icons.arrow_upward_rounded, Colors.cyanAccent),
+  left(1, 'A', 'LEFT', -1, 0, Icons.arrow_back_rounded, Colors.amberAccent),
+  down(2, 'S', 'DOWN', 0, 1, Icons.arrow_downward_rounded, Colors.lightGreenAccent),
+  right(3, 'D', 'RIGHT', 1, 0, Icons.arrow_forward_rounded, Colors.pinkAccent);
+
+  final int indexId;
+  final String keyLabel;
+  final String dirName;
+  final int dx;
+  final int dy;
+  final IconData icon;
+  final Color color;
+
+  const MoveDir(
+    this.indexId,
+    this.keyLabel,
+    this.dirName,
+    this.dx,
+    this.dy,
+    this.icon,
+    this.color,
+  );
+}
+
+class _SensorChannelState {
+  bool sawRelease = false;
+  bool inPress = false;
+  PressResult peakPress = PressResult.none;
+  double? depth;
+  int? hallRaw;
+  int? fsrRaw;
+  bool nfcConfirmed = false;
+  String state = 'waiting';
+
+  void resetTracking() {
+    sawRelease = false;
+    inPress = false;
+    peakPress = PressResult.none;
+  }
+}
+
+class _ChannelReading {
+  final double depthPct;
+  final PressResult press;
+  final int? hallRaw;
+  final int? fsrRaw;
+  final bool nfcConfirmed;
+
+  const _ChannelReading({
+    required this.depthPct,
+    required this.press,
+    required this.hallRaw,
+    required this.fsrRaw,
+    required this.nfcConfirmed,
+  });
 }
 
 // ===========================================================================
@@ -64,7 +119,7 @@ class DecisionTreeNode {
   final double? threshold;
   final DecisionTreeNode? left;
   final DecisionTreeNode? right;
-  final int? predictedLevelDelta; // -1 (decrease), 0 (maintain), +1 (increase)
+  final int? predictedLevelDelta;
 
   DecisionTreeNode({
     this.feature,
@@ -111,7 +166,7 @@ class DecisionTreeNode {
 
 class RandomForestResult {
   final MrcLevel recommendedMrcLevel;
-  final double progressToNextLevel; // 0.0 to 1.0
+  final double progressToNextLevel;
   final int votesUp;
   final int votesStay;
   final int votesDown;
@@ -337,16 +392,18 @@ class LandmarkInfo {
 }
 
 // ===========================================================================
-// Main Treasure Hunt Game Screen with Auto-Path Single Key Movement
+// Main Treasure Hunt Game Screen with 4-Direction Sensor & WASD Movement
 // ===========================================================================
 class TreasureHunt2D5ScreenInterimSensor extends StatefulWidget {
   const TreasureHunt2D5ScreenInterimSensor({super.key});
 
   @override
-  State<TreasureHunt2D5ScreenInterimSensor> createState() => _TreasureHunt2D5ScreenInterimSensorState();
+  State<TreasureHunt2D5ScreenInterimSensor> createState() =>
+      _TreasureHunt2D5ScreenInterimSensorState();
 }
 
-class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5ScreenInterimSensor>
+class _TreasureHunt2D5ScreenInterimSensorState
+    extends State<TreasureHunt2D5ScreenInterimSensor>
     with SingleTickerProviderStateMixin {
   static const int mapWidth = 20;
   static const int mapHeight = 20;
@@ -358,29 +415,10 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
   final PressStats _stats = PressStats();
   final Set<int> _touchDownLanes = {};
 
-  // Interim Hall + FSR bridge (Python server on port 5051).
-  // The Python server returns sampled states: released / half / full.
-  Timer? _sensorTimer;
-  bool _sensorBusy = false;
+  // 4-channel SerialSensorService state (0: W/Up, 1: A/Left, 2: S/Down, 3: D/Right)
   bool _sensorConnected = false;
-  bool _sensorCalibrated = false;
-  bool _sensorIsDemo = false;
-  bool _sensorSawRelease = false; // Prevent a press already in progress at launch from counting.
-  bool _sensorInPress = false;
-  double _sensorPeakDepth = 0;
-  double? _sensorDepth;
-  int? _sensorHallRaw;
-  int? _sensorFsrRaw;
-  String _sensorState = 'waiting';
-  static const _sensorEndpoint = 'http://127.0.0.1:5051/api/sensors';
-  static const _nfcEndpoint = 'http://10.89.252.162:5051/api/nfc';
-  static const _expectedNfcUid = '43 9E 0A 97';
-  Timer? _nfcTimer;
-  bool _nfcBusy = false;
-  bool _nfcConnected = false;
-  int? _lastNfcEventId;
-  String _nfcUid = '';
-  String _nfcError = '';
+  final List<_SensorChannelState> _channels =
+      List.generate(4, (_) => _SensorChannelState());
 
   final RandomForestClassifier _rfClassifier = RandomForestClassifier();
   RandomForestResult? _lastMlResult;
@@ -393,9 +431,6 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
   int _playerY = 2;
   int _treasureX = 16;
   int _treasureY = 16;
-
-  List<Point<int>> _solutionPath = [];
-  int _pathIndex = 0;
 
   final Map<int, double> _lanePressStart = {};
 
@@ -410,7 +445,7 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
   String _judgment = '';
   Color _judgmentColor = Colors.white;
 
-  List<int> get _laneCells => const [0]; // Single input key/lane
+  List<int> get _laneCells => const [0, 1, 2, 3]; // W, A, S, D
 
   double get _targetHoldSec {
     switch (_mrcLevel) {
@@ -431,236 +466,228 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
     input.onUp = (lane, _) => _onUp(lane);
     _ticker = createTicker(_onTick);
     _generateMap();
-    // NFC-only communication test. Hall/FSR polling is temporarily disabled.
-    _pollNfc();
-    _nfcTimer = Timer.periodic(
-      const Duration(milliseconds: 200), (_) => _pollNfc());
+    SerialSensorService.instance.addListener(_onSensorChanged);
+    _onSensorChanged();
+  }
+
+  /// Reads channel [i] (0=Set 1/W/Up, 1=Set 2/A/Left, 2=Set 3/S/Down, 3=Set 4/D/Right)
+  /// directly from [SerialSensorService.sets].
+  _ChannelReading _readChannelFromService(SerialSensorService service, int i) {
+    if (i < 0 || i >= service.sets.length) {
+      return const _ChannelReading(
+        depthPct: 0.0,
+        press: PressResult.none,
+        hallRaw: null,
+        fsrRaw: null,
+        nfcConfirmed: false,
+      );
+    }
+
+    final SensorSetData set = service.sets[i];
+    return _ChannelReading(
+      depthPct: set.combinedDepthPct.clamp(0.0, 100.0).toDouble(),
+      press: set.currentPress,
+      hallRaw: set.hallRaw,
+      fsrRaw: set.fsrRaw,
+      nfcConfirmed: set.nfcConfirmed,
+    );
+  }
+
+  void _onSensorChanged() {
+    if (!mounted) return;
+
+    final service = SerialSensorService.instance;
+    final connected = service.isConnected;
+    final completedActions = <MapEntry<MoveDir, PressResult>>[];
+
+    for (final dir in MoveDir.values) {
+      final ch = _channels[dir.indexId];
+      final reading = _readChannelFromService(service, dir.indexId);
+      final press = reading.press;
+      final mode = press == PressResult.full
+          ? 'full'
+          : press == PressResult.half
+              ? 'half'
+              : 'released';
+
+      if (!connected || _phase != _HuntPhase.playing) {
+        ch.resetTracking();
+      } else if (press == PressResult.none) {
+        if (ch.inPress && ch.peakPress != PressResult.none) {
+          completedActions.add(MapEntry(dir, ch.peakPress));
+        }
+        ch.sawRelease = true;
+        ch.inPress = false;
+        ch.peakPress = PressResult.none;
+      } else if (ch.sawRelease) {
+        ch.inPress = true;
+        if (press == PressResult.full) {
+          ch.peakPress = PressResult.full;
+        } else if (press == PressResult.half &&
+            ch.peakPress == PressResult.none) {
+          ch.peakPress = PressResult.half;
+        }
+      }
+
+      ch.state = connected ? mode : 'waiting';
+      ch.depth = connected ? reading.depthPct : null;
+      ch.hallRaw = connected ? reading.hallRaw : null;
+      ch.fsrRaw = connected ? reading.fsrRaw : null;
+      ch.nfcConfirmed = connected && reading.nfcConfirmed;
+    }
+
+    setState(() {
+      _sensorConnected = connected;
+    });
+
+    if (_phase == _HuntPhase.playing) {
+      for (final action in completedActions) {
+        final dir = action.key;
+        final result = action.value;
+        _stats.add(result);
+        if (result == PressResult.half) {
+          _attemptMove(dir, 1, result);
+        } else if (result == PressResult.full) {
+          _attemptMove(dir, 2, result);
+        }
+      }
+    }
   }
 
   @override
   void dispose() {
-    _nfcTimer?.cancel();
-    _sensorTimer?.cancel();
+    SerialSensorService.instance.removeListener(_onSensorChanged);
     _ticker.dispose();
     input.dispose();
     _focusNode.dispose();
     super.dispose();
   }
 
-  // NFC-only test: one new server event advances two path tiles.
-  // A previously seen event does not cause repeated movement.
-  Future<void> _pollNfc() async {
-    if (_nfcBusy) return;
-    _nfcBusy = true;
-    try {
-      final response = await http.get(Uri.parse(_nfcEndpoint))
-          .timeout(const Duration(seconds: 2));
-      if (response.statusCode != 200) {
-        throw StateError('HTTP ${response.statusCode}');
-      }
-      final data = jsonDecode(response.body);
-      if (data is! Map<String, dynamic>) {
-        throw const FormatException('Invalid NFC JSON');
-      }
-      if (!mounted) return;
-
-      final connected = data['connected'] == true;
-      final eventId = data['event_id'];
-      final uid = (data['uid'] ?? '').toString().trim().toUpperCase();
-      if (eventId is! int) {
-        throw const FormatException('Missing NFC event_id');
-      }
-
-      bool newEvent = false;
-      if (_lastNfcEventId == null || eventId < _lastNfcEventId!) {
-        // Baseline on first connection or after Python server restart.
-        _lastNfcEventId = eventId;
-      } else if (eventId > _lastNfcEventId!) {
-        newEvent = true;
-        _lastNfcEventId = eventId;
-      }
-
-      setState(() {
-        _nfcConnected = connected;
-        _nfcUid = uid;
-        _nfcError = '';
-      });
-
-      if (newEvent && connected && uid == _expectedNfcUid &&
-          _phase == _HuntPhase.playing) {
-        // Temporary input mapping, NOT validated physical full-press quality.
-        _stats.add(PressResult.full);
-        _attemptAutoMove(2, PressResult.full);
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _nfcConnected = false;
-          _nfcError = e.toString();
-        });
-      }
-    } finally {
-      _nfcBusy = false;
-    }
-  }
-
-  Widget _nfcStatus() {
-    final color = _nfcConnected ? Colors.greenAccent : Colors.orangeAccent;
+  Widget _sensorStatus() {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: const Color(0xFF172539),
-        border: Border.all(color: color.withValues(alpha: 0.7)),
+        border: Border.all(
+          color: (_sensorConnected ? Colors.cyanAccent : Colors.grey)
+              .withValues(alpha: 0.6),
+        ),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(_nfcConnected ? 'PN532 CONNECTED - NFC TEST' : 'NFC SERVER OFFLINE',
-              style: TextStyle(color: color, fontWeight: FontWeight.bold)),
-          Text('UID: ${_nfcUid.isEmpty ? "waiting" : _nfcUid}  |  New tag event = 2 tiles',
-              style: const TextStyle(color: Colors.white70, fontSize: 11)),
-          if (_nfcError.isNotEmpty)
-            Text(_nfcError, maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.orangeAccent, fontSize: 10)),
+          Row(
+            children: [
+              Icon(
+                Icons.sensors_rounded,
+                size: 14,
+                color: _sensorConnected ? Colors.cyanAccent : Colors.grey,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  _sensorConnected
+                      ? '4-CHANNEL SENSORS LIVE (HALL + FSR + NFC)'
+                      : 'SENSORS OFFLINE · WASD / TOUCH FALLBACK',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: _sensorConnected ? Colors.cyanAccent : Colors.grey,
+                  ),
+                ),
+              ),
+              const Text(
+                'Move on release',
+                style: TextStyle(fontSize: 9.5, color: Colors.white60),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Row(
+            children: [
+              Expanded(child: _sensorChannelTile(MoveDir.up)),
+              const SizedBox(width: 6),
+              Expanded(child: _sensorChannelTile(MoveDir.left)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(child: _sensorChannelTile(MoveDir.down)),
+              const SizedBox(width: 6),
+              Expanded(child: _sensorChannelTile(MoveDir.right)),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  // Reads calibrated depth estimates and raw ADC signals. Movement is awarded
-  // ON RELEASE based on the maximum depth reached during that attempt.
-  Future<void> _pollSensor() async {
-    if (_sensorBusy) return;
-    _sensorBusy = true;
-    try {
-          final response = await http.get(
-            Uri.parse(_sensorEndpoint),
-          ).timeout(
-            const Duration(seconds: 2),
-          );
-      if (response.statusCode != 200) throw StateError('HTTP ${response.statusCode}');
-      final data = jsonDecode(response.body);
-      if (data is! Map<String, dynamic>) throw const FormatException('Invalid sensor JSON');
-      if (!mounted) return;
+  Widget _sensorChannelTile(MoveDir dir) {
+    final ch = _channels[dir.indexId];
+    final pct = ch.depth ?? 0;
+    final color = !_sensorConnected
+        ? Colors.grey
+        : ch.state == 'full'
+            ? Colors.greenAccent
+            : ch.state == 'half'
+                ? Colors.orangeAccent
+                : dir.color;
 
-      final timeText = data['last_updated'];
-      final updated = timeText is String ? DateTime.tryParse(timeText) : null;
-      final fresh = updated != null &&
-          DateTime.now().difference(updated).inMilliseconds.abs() < 2500;
-      final connected = data['connected'] == true && fresh;
-      final calibrated = data['calibrated'] == true;
-      final source = data['source'];
-      final mode = data['state'] is String ? data['state'] as String : 'waiting';
-      final depthVal = data['depth_pct'];
-      final depth = depthVal is num ? depthVal.toDouble().clamp(0.0, 100.0).toDouble() : null;
-      final hall = data['hall_raw'];
-      final fsr = data['fsr_raw'];
-      final canTrack = connected && calibrated && depth != null &&
-          (mode == 'released' || mode == 'half' || mode == 'full');
-
-      PressResult? completedPress;
-      if (!canTrack || _phase != _HuntPhase.playing) {
-        _sensorSawRelease = false;
-        _sensorInPress = false;
-        _sensorPeakDepth = 0;
-      } else if (mode == 'released') {
-        if (_sensorInPress) {
-          if (_sensorPeakDepth >= 80) {
-            completedPress = PressResult.full;
-          } else if (_sensorPeakDepth >= 20) {
-            completedPress = PressResult.half;
-          } else {
-            completedPress = PressResult.none;
-          }
-        }
-        _sensorSawRelease = true;
-        _sensorInPress = false;
-        _sensorPeakDepth = 0;
-      } else if (_sensorSawRelease) {
-        _sensorInPress = true;
-        if (depth > _sensorPeakDepth) _sensorPeakDepth = depth;
-      }
-
-      setState(() {
-        _sensorConnected = connected;
-        _sensorCalibrated = calibrated;
-        _sensorIsDemo = source == 'demo';
-        _sensorState = canTrack ? mode : (connected ? 'uncalibrated' : 'waiting');
-        _sensorDepth = canTrack ? depth : null;
-        _sensorHallRaw = hall is num ? hall.toInt() : null;
-        _sensorFsrRaw = fsr is num ? fsr.toInt() : null;
-      });
-
-      if (completedPress != null && _phase == _HuntPhase.playing) {
-        _stats.add(completedPress);
-        if (completedPress == PressResult.half) {
-          _attemptAutoMove(1, completedPress);
-        } else if (completedPress == PressResult.full) {
-          _attemptAutoMove(2, completedPress);
-        }
-      }
-    } catch (_) {
-      if (mounted) {
-        _sensorSawRelease = false;
-        _sensorInPress = false;
-        _sensorPeakDepth = 0;
-        setState(() {
-          _sensorConnected = false;
-          _sensorDepth = null;
-          _sensorState = 'waiting';
-        });
-      }
-    } finally {
-      _sensorBusy = false;
-    }
-  }
-
-  Widget _sensorStatus() {
-    final pct = _sensorDepth ?? 0;
-    final color = !_sensorConnected || !_sensorCalibrated ? Colors.grey :
-        _sensorState == 'full' ? Colors.greenAccent :
-        _sensorState == 'half' ? Colors.orangeAccent : Colors.lightBlueAccent;
-    final label = !_sensorConnected ? 'SENSOR OFFLINE · KEYBOARD FALLBACK' :
-        !_sensorCalibrated ? 'HALL CALIBRATION REQUIRED' :
-        _sensorState == 'full' ? 'FULL PUSH' :
-        _sensorState == 'half' ? 'HALF PUSH' : 'RELEASED';
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFF172539),
-        border: Border.all(color: color.withValues(alpha: 0.7)),
-        borderRadius: BorderRadius.circular(10),
+        color: const Color(0xFF0F1929),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(children: [
-            Icon(Icons.sensors_rounded, size: 17, color: color),
-            const SizedBox(width: 7),
-            Expanded(child: Text(label,
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color))),
-            Text(_sensorIsDemo ? 'SIMULATED' : 'ESP32 / WAITING',
-                style: const TextStyle(fontSize: 10, color: Colors.white70)),
-          ]),
-          const SizedBox(height: 4),
-          Row(children: [
-            Expanded(child: LinearProgressIndicator(
-              value: pct / 100, minHeight: 7,
-              backgroundColor: Colors.white12,
-              valueColor: AlwaysStoppedAnimation<Color>(color),
-            )),
-            const SizedBox(width: 10),
-            Text(_sensorDepth == null ? '—' : '${pct.toStringAsFixed(0)}%',
-                style: const TextStyle(color: Colors.white, fontSize: 12)),
-          ]),
+          Row(
+            children: [
+              Icon(dir.icon, size: 12, color: color),
+              const SizedBox(width: 3),
+              Text(
+                '${dir.keyLabel} ${dir.dirName}',
+                style: TextStyle(
+                    fontSize: 10, fontWeight: FontWeight.bold, color: color),
+              ),
+              const Spacer(),
+              if (ch.nfcConfirmed)
+                const Padding(
+                  padding: EdgeInsets.only(right: 4),
+                  child: Text(
+                    'NFC',
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.greenAccent,
+                    ),
+                  ),
+                ),
+              Text(
+                ch.depth == null ? '—' : '${pct.toStringAsFixed(0)}%',
+                style: const TextStyle(fontSize: 9.5, color: Colors.white),
+              ),
+            ],
+          ),
           const SizedBox(height: 3),
-          Text('Hall ADC: ${_sensorHallRaw ?? '—'}    FSR ADC: ${_sensorFsrRaw ?? '—'}  •  '
-              'Move is counted when the tile is released',
-              style: const TextStyle(color: Colors.white70, fontSize: 10),
-              maxLines: 2, overflow: TextOverflow.ellipsis),
+          LinearProgressIndicator(
+            value: pct / 100,
+            minHeight: 4,
+            backgroundColor: Colors.white12,
+            valueColor: AlwaysStoppedAnimation<Color>(color),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'H:${ch.hallRaw ?? '—'}  F:${ch.fsrRaw ?? '—'}',
+            style: const TextStyle(fontSize: 9, color: Colors.white60),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ],
       ),
     );
@@ -692,23 +719,19 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
       Point(_treasureX, _treasureY),
     );
 
-    _solutionPath = [];
     final solutionTiles = <Point<int>>{};
     for (int i = 0; i < pathNodes.length; i++) {
       final node = pathNodes[i];
-      _solutionPath.add(node);
       solutionTiles.add(node);
       _mapGrid[node.y][node.x] = TileType.path;
 
       if (i < pathNodes.length - 1) {
         final next = pathNodes[i + 1];
         final mid = Point((node.x + next.x) ~/ 2, (node.y + next.y) ~/ 2);
-        _solutionPath.add(mid);
         solutionTiles.add(mid);
         _mapGrid[mid.y][mid.x] = TileType.path;
       }
     }
-    _pathIndex = 0;
 
     _mapGrid[_treasureY][_treasureX] = TileType.treasure;
 
@@ -812,11 +835,9 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
     input.clear();
     _touchDownLanes.clear();
     _lanePressStart.clear();
-    _sensorSawRelease = false;
-    _sensorInPress = false;
-    _sensorPeakDepth = 0;
-    // Baseline latest NFC event at session start to ignore old detections.
-    // The next new event during gameplay will move the character.
+    for (final ch in _channels) {
+      ch.resetTracking();
+    }
     _generateMap();
 
     setState(() {
@@ -841,16 +862,28 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
     _judgmentColor = c;
   }
 
+  int? _laneForKey(LogicalKeyboardKey key) {
+    if (key == LogicalKeyboardKey.keyW || key == LogicalKeyboardKey.arrowUp) {
+      return MoveDir.up.indexId;
+    }
+    if (key == LogicalKeyboardKey.keyA || key == LogicalKeyboardKey.arrowLeft) {
+      return MoveDir.left.indexId;
+    }
+    if (key == LogicalKeyboardKey.keyS || key == LogicalKeyboardKey.arrowDown) {
+      return MoveDir.down.indexId;
+    }
+    if (key == LogicalKeyboardKey.keyD || key == LogicalKeyboardKey.arrowRight) {
+      return MoveDir.right.indexId;
+    }
+    return null;
+  }
+
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     if (_phase != _HuntPhase.playing) return KeyEventResult.ignored;
 
-    final isActionKey = event.logicalKey == LogicalKeyboardKey.space ||
-        event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.keyD;
+    final lane = _laneForKey(event.logicalKey);
+    if (lane == null) return KeyEventResult.ignored;
 
-    if (!isActionKey) return KeyEventResult.ignored;
-
-    const lane = 0;
     if (event is KeyDownEvent) {
       if (!_touchDownLanes.contains(lane)) {
         setState(() => _touchDownLanes.add(lane));
@@ -895,28 +928,54 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
       steps = 2;
     }
 
+    final dir = MoveDir.values[lane.clamp(0, 3)];
     if (steps > 0) {
-      _attemptAutoMove(steps, result);
+      _attemptMove(dir, steps, result);
     } else {
-      _flash('RELEASED EARLY', Colors.orangeAccent);
+      _flash('${dir.dirName}: RELEASED EARLY', Colors.orangeAccent);
     }
   }
 
-  void _attemptAutoMove(int requestedSteps, PressResult result) {
-    if (_pathIndex >= _solutionPath.length - 1) return;
+  bool _isWalkable(int x, int y) {
+    if (x < 0 || x >= mapWidth || y < 0 || y >= mapHeight) return false;
+    final tile = _mapGrid[y][x];
+    return tile == TileType.grass ||
+        tile == TileType.path ||
+        tile == TileType.treasure;
+  }
 
-    int oldIndex = _pathIndex;
-    _pathIndex = (_pathIndex + requestedSteps).clamp(0, _solutionPath.length - 1);
-    int moved = _pathIndex - oldIndex;
+  void _attemptMove(MoveDir dir, int requestedSteps, PressResult result) {
+    int moved = 0;
+    int nx = _playerX;
+    int ny = _playerY;
+
+    for (int s = 0; s < requestedSteps; s++) {
+      final candidateX = nx + dir.dx;
+      final candidateY = ny + dir.dy;
+      if (_isWalkable(candidateX, candidateY)) {
+        nx = candidateX;
+        ny = candidateY;
+        moved++;
+        if (nx == _treasureX && ny == _treasureY) break;
+      } else {
+        break;
+      }
+    }
 
     setState(() {
-      _playerX = _solutionPath[_pathIndex].x;
-      _playerY = _solutionPath[_pathIndex].y;
       _totalMoves++;
-
       if (moved > 0) {
-        String typeLabel = result == PressResult.full ? 'FULL DASH (2 TILES)' : 'HALF STEP (1 TILE)';
-        _flash('ADVANCED $moved TILE(S) ALONG PATH • $typeLabel', Colors.greenAccent);
+        _playerX = nx;
+        _playerY = ny;
+        final typeLabel =
+            result == PressResult.full ? 'FULL DASH' : 'HALF STEP';
+        _flash(
+          'MOVED ${dir.dirName} $moved TILE(S) • $typeLabel',
+          Colors.greenAccent,
+        );
+      } else {
+        _blockedAttempts++;
+        _flash('BLOCKED GOING ${dir.dirName}', Colors.redAccent);
       }
     });
 
@@ -933,7 +992,9 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
     final successfulMoves = _totalMoves - _blockedAttempts;
     final totalAttempts = _totalMoves;
     final accuracy = totalAttempts > 0 ? successfulMoves / totalAttempts : 0.0;
-    final completionRate = early ? (totalAttempts > 0 ? successfulMoves / (totalAttempts + 5) : 0.0) : 1.0;
+    final completionRate = early
+        ? (totalAttempts > 0 ? successfulMoves / (totalAttempts + 5) : 0.0)
+        : 1.0;
 
     final features = PatientPerformanceFeatures(
       completionRate: completionRate,
@@ -947,10 +1008,6 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
 
     _lastMlResult = _rfClassifier.predict(features);
     _phase = _HuntPhase.done;
-
-    // Prototype only: do not save simulated or unvalidated press data
-    // into patient training history. The original game still records sessions.
-
   }
 
   @override
@@ -969,7 +1026,7 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Treasure Hunt · Sensor Interim')),
+      appBar: AppBar(title: const Text('Treasure Hunt · 4-Sensor Interim')),
       body: SafeArea(
         child: Focus(
           focusNode: _focusNode,
@@ -995,16 +1052,16 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
       children: [
         const Icon(Icons.castle_rounded, size: 72, color: kTeal),
         const SizedBox(height: 8),
-        const Text('2.5D Treasure Hunt · Sensor Interim',
+        const Text('2.5D Treasure Hunt · 4-Sensor Mode',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+            style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
         const SizedBox(height: 10),
         const Text(
-          'Sensor Interim Mode:\n'
-          'NFC test mode: each new PN532 tag event moves 2 tiles. '
-          'SPACEBAR / tap remains a time-based fallback.',
+          '4-Sensor Directional Mode (Hall + FSR + NFC):\n'
+          'Sensor 1 (W) = Up, Sensor 2 (A) = Left, Sensor 3 (S) = Down, Sensor 4 (D) = Right.\n'
+          'Half push = 1 tile, Full push = 2 tiles. WASD / Arrow keys / touch remain a time-based fallback.',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 15),
+          style: TextStyle(fontSize: 14),
         ),
         const SizedBox(height: 16),
         Container(
@@ -1015,10 +1072,13 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
           ),
           child: const Column(
             children: [
-              Text('Keyboard Fallback Controls', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              Text('WASD Keyboard Fallback Controls',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
               SizedBox(height: 6),
-              Text('Half Hold (45%-90%) = Move 1 Tile Forward', style: TextStyle(color: kHalfColor)),
-              Text('Full Hold (90%+) = Dash 2 Tiles Forward', style: TextStyle(color: kFullColor)),
+              Text('Half Hold (45%-90%) = Move 1 Tile in Direction',
+                  style: TextStyle(color: kHalfColor)),
+              Text('Full Hold (90%+) = Dash 2 Tiles in Direction',
+                  style: TextStyle(color: kFullColor)),
             ],
           ),
         ),
@@ -1039,7 +1099,8 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
                   SizedBox(width: 8),
                   Text(
                     'Therapist MRC Assessment Selection',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: kTeal),
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 15, color: kTeal),
                   ),
                 ],
               ),
@@ -1049,7 +1110,9 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
                   final isSelected = _mrcLevel == mrc;
                   return Card(
                     elevation: isSelected ? 2 : 0,
-                    color: isSelected ? kTeal.withValues(alpha: 0.15) : Colors.white,
+                    color: isSelected
+                        ? kTeal.withValues(alpha: 0.15)
+                        : Colors.white,
                     margin: const EdgeInsets.symmetric(vertical: 3),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
@@ -1060,11 +1123,15 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
                     ),
                     child: ListTile(
                       dense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 0),
                       title: Text('${mrc.label} (${mrc.description})',
                           style: TextStyle(
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
-                      subtitle: Text(mrc.details, style: const TextStyle(fontSize: 11)),
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.normal)),
+                      subtitle: Text(mrc.details,
+                          style: const TextStyle(fontSize: 11)),
                       trailing: Radio<MrcLevel>(
                         value: mrc,
                         groupValue: _mrcLevel,
@@ -1087,7 +1154,8 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
           style: FilledButton.styleFrom(
               backgroundColor: kTeal, minimumSize: const Size.fromHeight(56)),
           child: Text('Start Session (${_mrcLevel.label})',
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              style:
+                  const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
         ),
       ],
     );
@@ -1096,104 +1164,59 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
   Widget _play() {
     return Container(
       color: const Color(0xFF090D16),
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: BoxDecoration(
               color: const Color(0xFF101625),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(color: Colors.white12),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  width: 125,
-                  height: 125,
-                  decoration: BoxDecoration(
-                    color: const Color(0xEE090D16),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.amber, width: 2.0),
-                    boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 8)],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: CustomPaint(
-                      painter: _MinimapPainter(
-                        mapGrid: _mapGrid,
-                        playerX: _playerX,
-                        playerY: _playerY,
-                        treasureX: _treasureX,
-                        treasureY: _treasureY,
-                        landmarks: _landmarks,
-                        t: _t,
-                      ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Time: ${_t.toStringAsFixed(1)} s',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.bold)),
+                    Text('Grade: ${_mrcLevel.label}',
+                        style: const TextStyle(
+                            color: Colors.cyanAccent,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.bold)),
+                    Text('Moves: $_totalMoves',
+                        style: const TextStyle(
+                            color: Colors.amberAccent,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.bold)),
+                  ],
+                ),
+                if (_judgment.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    _judgment,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.bold,
+                      color: _judgmentColor,
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('Time: ${_t.toStringAsFixed(1)} s',
-                              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
-                          Text('Grade: ${_mrcLevel.label}',
-                              style: const TextStyle(color: Colors.cyanAccent, fontSize: 14, fontWeight: FontWeight.bold)),
-                          Text('Moves: $_totalMoves',
-                              style: const TextStyle(color: Colors.amberAccent, fontSize: 14, fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      SizedBox(
-                        height: 22,
-                        child: Text(
-                          _judgment,
-                          style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: _judgmentColor),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.black38,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: Colors.white12),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('LANDMARKS MAP KEY',
-                                style: TextStyle(color: Colors.amberAccent, fontSize: 9, fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 2),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 2,
-                              children: _landmarks.map((lm) => Text(
-                                '${lm.code}: ${lm.name}',
-                                style: const TextStyle(color: Colors.white70, fontSize: 9),
-                              )).toList(),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                ],
               ],
             ),
           ),
-          const SizedBox(height: 8),
-          _nfcStatus(),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
+          _sensorStatus(),
+          const SizedBox(height: 6),
           Expanded(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(14),
@@ -1210,119 +1233,149 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          _buildSingleButton(),
           const SizedBox(height: 8),
+          _buildDirectionButtons(),
+          const SizedBox(height: 6),
           pressStatsBar(_stats, dark: true),
           TextButton(
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            ),
             onPressed: () => setState(() => _finish(early: true)),
-            child: const Text('End Session', style: TextStyle(color: Colors.white70)),
+            child: const Text('End Session',
+                style: TextStyle(color: Colors.white70)),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildSingleButton() {
+  Widget _buildDirectionButtons() {
     return AnimatedBuilder(
       animation: input,
       builder: (context, _) {
-        const index = 0;
-        final cell = _laneCells[index];
-        final isPressed = input.isDown(cell) || _touchDownLanes.contains(index);
-        const color = kTeal;
+        return Row(
+          children: MoveDir.values.map((dir) {
+            final index = dir.indexId;
+            final cell = _laneCells[index];
+            final isPressed =
+                input.isDown(cell) || _touchDownLanes.contains(index);
 
-        double fillRatio = 0.0;
-        String labelText = 'PRESS & HOLD SPACEBAR / TAP TO MOVE FORWARD';
-        Color labelColor = Colors.white;
-        Color borderColor = color;
-        double borderWidth = 3.0;
-        Color fillColor = color.withValues(alpha: 0.45);
+            double fillRatio = 0.0;
+            String subText = dir.dirName;
+            Color labelColor = Colors.white;
+            Color borderColor = dir.color;
+            double borderWidth = 2.0;
+            Color fillColor = dir.color.withValues(alpha: 0.35);
 
-        if (_lanePressStart.containsKey(index)) {
-          final held = _t - _lanePressStart[index]!;
-          fillRatio = (held / _targetHoldSec).clamp(0.0, 1.0);
-          final pct = (fillRatio * 100).round();
-          final result = classifyNoteHold(held, _targetHoldSec);
+            if (_lanePressStart.containsKey(index)) {
+              final held = _t - _lanePressStart[index]!;
+              fillRatio = (held / _targetHoldSec).clamp(0.0, 1.0);
+              final result = classifyNoteHold(held, _targetHoldSec);
 
-          labelText = 'ADVANCING... ($pct%)';
-          if (result == PressResult.full) {
-            labelText = 'FULL DASH (2 TILES) • RELEASE!';
-            labelColor = kFullColor;
-            borderColor = kFullColor;
-            borderWidth = 5.0;
-            fillColor = kFullColor.withValues(alpha: 0.4);
-          } else if (result == PressResult.half) {
-            labelText = 'HALF STEP (1 TILE) • HOLD MORE FOR DASH';
-            labelColor = kHalfColor;
-            borderColor = kHalfColor;
-            borderWidth = 4.0;
-            fillColor = kHalfColor.withValues(alpha: 0.4);
-          }
-        } else if (isPressed) {
-          fillRatio = 1.0;
-        }
+              if (result == PressResult.full) {
+                subText = '2 TILES';
+                labelColor = kFullColor;
+                borderColor = kFullColor;
+                borderWidth = 3.5;
+                fillColor = kFullColor.withValues(alpha: 0.4);
+              } else if (result == PressResult.half) {
+                subText = '1 TILE';
+                labelColor = kHalfColor;
+                borderColor = kHalfColor;
+                borderWidth = 3.0;
+                fillColor = kHalfColor.withValues(alpha: 0.4);
+              } else {
+                subText = '${(fillRatio * 100).round()}%';
+              }
+            } else if (isPressed) {
+              fillRatio = 1.0;
+            }
 
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 3.0),
-          child: Listener(
-            onPointerDown: (_) {
-              setState(() => _touchDownLanes.add(index));
-              _onDown(cell);
-            },
-            onPointerUp: (_) {
-              setState(() => _touchDownLanes.remove(index));
-              _onUp(cell);
-            },
-            onPointerCancel: (_) {
-              setState(() => _touchDownLanes.remove(index));
-              _onUp(cell);
-            },
-            child: Container(
-              height: 76,
-              decoration: BoxDecoration(
-                color: const Color(0xFF14143A),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: borderColor, width: borderWidth),
-                boxShadow: isPressed || _lanePressStart.containsKey(index)
-                    ? [
-                        BoxShadow(
-                          color: borderColor.withValues(alpha: 0.65),
-                          blurRadius: 12,
-                          spreadRadius: 2,
-                        )
-                      ]
-                    : [],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Stack(
-                  children: [
-                    if (fillRatio > 0)
-                      Align(
-                        alignment: Alignment.bottomCenter,
-                        child: FractionallySizedBox(
-                          heightFactor: fillRatio,
-                          widthFactor: 1.0,
-                          child: Container(color: fillColor),
-                        ),
-                      ),
-                    Center(
-                      child: Text(
-                        labelText,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: labelColor,
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
+            return Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3.0),
+                child: Listener(
+                  onPointerDown: (_) {
+                    setState(() => _touchDownLanes.add(index));
+                    _onDown(cell);
+                  },
+                  onPointerUp: (_) {
+                    setState(() => _touchDownLanes.remove(index));
+                    _onUp(cell);
+                  },
+                  onPointerCancel: (_) {
+                    setState(() => _touchDownLanes.remove(index));
+                    _onUp(cell);
+                  },
+                  child: Container(
+                    height: 60,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF14143A),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: borderColor, width: borderWidth),
+                      boxShadow: isPressed || _lanePressStart.containsKey(index)
+                          ? [
+                              BoxShadow(
+                                color: borderColor.withValues(alpha: 0.55),
+                                blurRadius: 10,
+                                spreadRadius: 1,
+                              )
+                            ]
+                          : [],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Stack(
+                        children: [
+                          if (fillRatio > 0)
+                            Align(
+                              alignment: Alignment.bottomCenter,
+                              child: FractionallySizedBox(
+                                heightFactor: fillRatio,
+                                widthFactor: 1.0,
+                                child: Container(color: fillColor),
+                              ),
+                            ),
+                          Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(dir.icon, size: 16, color: labelColor),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      dir.keyLabel,
+                                      style: TextStyle(
+                                        color: labelColor,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Text(
+                                  subText,
+                                  style: TextStyle(
+                                    color: labelColor.withValues(alpha: 0.9),
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ),
+            );
+          }).toList(),
         );
       },
     );
@@ -1330,7 +1383,8 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
 
   Widget _summary() {
     final recMrc = _lastMlResult?.recommendedMrcLevel ?? _mrcLevel;
-    final progressPct = ((_lastMlResult?.progressToNextLevel ?? 0.0) * 100).round();
+    final progressPct =
+        ((_lastMlResult?.progressToNextLevel ?? 0.0) * 100).round();
     final clinicalReasons = _lastMlResult?.clinicalReasons ?? const <String>[];
 
     return ListView(
@@ -1342,7 +1396,6 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
         const SizedBox(height: 16),
-
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -1366,20 +1419,23 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
                           fontWeight: FontWeight.bold,
                           fontSize: 15)),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: Colors.white24,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text('Current: ${_mrcLevel.label}',
-                        style: const TextStyle(color: Colors.cyanAccent, fontSize: 12)),
+                        style: const TextStyle(
+                            color: Colors.cyanAccent, fontSize: 12)),
                   ),
                 ],
               ),
               const SizedBox(height: 10),
               Row(
                 children: [
-                  const Icon(Icons.auto_graph_rounded, color: Colors.greenAccent, size: 20),
+                  const Icon(Icons.auto_graph_rounded,
+                      color: Colors.greenAccent, size: 20),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -1397,7 +1453,8 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text('Progress to Next Level',
-                      style: TextStyle(color: Colors.grey.shade300, fontSize: 12)),
+                      style:
+                          TextStyle(color: Colors.grey.shade300, fontSize: 12)),
                   Text('$progressPct%',
                       style: const TextStyle(
                           color: Colors.amberAccent,
@@ -1412,7 +1469,8 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
                   value: _lastMlResult?.progressToNextLevel ?? 0.0,
                   minHeight: 10,
                   backgroundColor: Colors.white24,
-                  valueColor: const AlwaysStoppedAnimation<Color>(Colors.amberAccent),
+                  valueColor:
+                      const AlwaysStoppedAnimation<Color>(Colors.amberAccent),
                 ),
               ),
               const SizedBox(height: 14),
@@ -1455,7 +1513,6 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
           ),
         ),
         const SizedBox(height: 16),
-
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -1469,18 +1526,13 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
               const Divider(height: 16),
               _row('Total Moves', '$_totalMoves'),
               const Divider(height: 16),
+              _row('Blocked Attempts', '$_blockedAttempts'),
+              const Divider(height: 16),
               _row('Full Dashes (2 Tiles)', '${_stats.full}'),
               const Divider(height: 16),
               _row('Half Steps (1 Tile)', '${_stats.half}'),
             ],
           ),
-        ),
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 10),
-          child: Text('INTERIM PROTOTYPE: No session data is saved to patient training history. '
-              'Hall thresholds and MRC suggestions are not clinically validated.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.deepOrange, fontSize: 12)),
         ),
         const SizedBox(height: 20),
         FilledButton.icon(
@@ -1491,9 +1543,11 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
             });
           },
           icon: const Icon(Icons.replay),
-          label: Text('Play Again with ${recMrc.label}', style: const TextStyle(fontSize: 16)),
+          label: Text('Play Again with ${recMrc.label}',
+              style: const TextStyle(fontSize: 16)),
           style: FilledButton.styleFrom(
-              backgroundColor: kTeal, padding: const EdgeInsets.symmetric(vertical: 14)),
+              backgroundColor: kTeal,
+              padding: const EdgeInsets.symmetric(vertical: 14)),
         ),
       ],
     );
@@ -1503,15 +1557,17 @@ class _TreasureHunt2D5ScreenInterimSensorState extends State<TreasureHunt2D5Scre
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(fontSize: 15, color: Colors.black54)),
-        Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        Text(label,
+            style: const TextStyle(fontSize: 15, color: Colors.black54)),
+        Text(value,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
       ],
     );
   }
 }
 
 // ===========================================================================
-// Custom Painters for 2.5D Map and Minimap Visualizations
+// Custom Painter for 2.5D Map Visualization
 // ===========================================================================
 class _TileMap2D5Painter extends CustomPainter {
   final List<List<TileType>> mapGrid;
@@ -1619,7 +1675,8 @@ class _TileMap2D5Painter extends CustomPainter {
             ..lineTo(baseRect.right + 2, baseRect.bottom + 8)
             ..lineTo(baseRect.left - 2, baseRect.bottom + 4)
             ..close();
-          canvas.drawPath(shadowPath, Paint()..color = Colors.black.withValues(alpha: 0.28));
+          canvas.drawPath(shadowPath,
+              Paint()..color = Colors.black.withValues(alpha: 0.28));
         }
 
         if (h > 0) {
@@ -1650,7 +1707,8 @@ class _TileMap2D5Painter extends CustomPainter {
         );
 
         if (tile == TileType.landmarkObelisk) {
-          canvas.drawCircle(topRect.center, tileW * 0.25, Paint()..color = Colors.white);
+          canvas.drawCircle(
+              topRect.center, tileW * 0.25, Paint()..color = Colors.white);
         } else if (tile == TileType.treasure) {
           _drawAnimatedTreasureChest(canvas, topRect, tileW, t);
         }
@@ -1665,13 +1723,16 @@ class _TileMap2D5Painter extends CustomPainter {
 
         final shadowCenter = Offset(pBaseLeft + tileW / 2, pBaseTop + tileH / 2);
         canvas.drawOval(
-          Rect.fromCenter(center: shadowCenter, width: tileW * 0.7, height: tileH * 0.4),
+          Rect.fromCenter(
+              center: shadowCenter, width: tileW * 0.7, height: tileH * 0.4),
           Paint()..color = Colors.black45,
         );
 
-        final playerCenter = Offset(pBaseLeft + tileW / 2, pBaseTop + tileH / 2 - floatHeight);
+        final playerCenter =
+            Offset(pBaseLeft + tileW / 2, pBaseTop + tileH / 2 - floatHeight);
 
-        canvas.drawCircle(playerCenter, tileW * 0.4, Paint()..color = Colors.yellowAccent);
+        canvas.drawCircle(
+            playerCenter, tileW * 0.4, Paint()..color = Colors.yellowAccent);
         canvas.drawCircle(
           playerCenter,
           tileW * 0.4,
@@ -1680,12 +1741,14 @@ class _TileMap2D5Painter extends CustomPainter {
             ..strokeWidth = 2.5
             ..color = Colors.deepOrangeAccent,
         );
-        canvas.drawCircle(playerCenter, tileW * 0.15, Paint()..color = Colors.redAccent);
+        canvas.drawCircle(
+            playerCenter, tileW * 0.15, Paint()..color = Colors.redAccent);
       }
     }
   }
 
-  void _drawAnimatedTreasureChest(Canvas canvas, Rect tileRect, double tileW, double time) {
+  void _drawAnimatedTreasureChest(
+      Canvas canvas, Rect tileRect, double tileW, double time) {
     final c = tileRect.center;
     final chestW = tileW * 0.85;
     final chestH = tileW * 0.65;
@@ -1725,8 +1788,12 @@ class _TileMap2D5Painter extends CustomPainter {
     );
 
     final bandPaint = Paint()..color = const Color(0xFFFFD700);
-    canvas.drawRect(Rect.fromLTWH(baseRect.left + 3, baseRect.top, 3, baseRect.height), bandPaint);
-    canvas.drawRect(Rect.fromLTWH(baseRect.right - 6, baseRect.top, 3, baseRect.height), bandPaint);
+    canvas.drawRect(
+        Rect.fromLTWH(baseRect.left + 3, baseRect.top, 3, baseRect.height),
+        bandPaint);
+    canvas.drawRect(
+        Rect.fromLTWH(baseRect.right - 6, baseRect.top, 3, baseRect.height),
+        bandPaint);
 
     final lockCenter = Offset(c.dx, baseRect.top + 4);
     canvas.drawCircle(lockCenter, 3.5, bandPaint);
@@ -1770,138 +1837,3 @@ class _TileMap2D5Painter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _TileMap2D5Painter old) => true;
 }
-
-class _MinimapPainter extends CustomPainter {
-  final List<List<TileType>> mapGrid;
-  final int playerX;
-  final int playerY;
-  final int treasureX;
-  final int treasureY;
-  final List<LandmarkInfo> landmarks;
-  final double t;
-
-  _MinimapPainter({
-    required this.mapGrid,
-    required this.playerX,
-    required this.playerY,
-    required this.treasureX,
-    required this.treasureY,
-    required this.landmarks,
-    required this.t,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (mapGrid.isEmpty || mapGrid[0].isEmpty) return;
-
-    final rows = mapGrid.length;
-    final cols = mapGrid[0].length;
-    final cellW = size.width / cols;
-    final cellH = size.height / rows;
-
-    for (int y = 0; y < rows; y++) {
-      for (int x = 0; x < cols; x++) {
-        Color c = const Color(0xFF1B3B1A);
-        switch (mapGrid[y][x]) {
-          case TileType.water:
-            c = const Color(0xFF1E88E5);
-            break;
-          case TileType.path:
-            c = const Color(0xFF8D6E63);
-            break;
-          case TileType.tree:
-            c = const Color(0xFF1B5E20);
-            break;
-          default:
-            c = const Color(0xFF1B3B1A);
-            break;
-        }
-        canvas.drawRect(
-          Rect.fromLTWH(x * cellW, y * cellH, cellW, cellH),
-          Paint()..color = c,
-        );
-      }
-    }
-
-    for (final lm in landmarks) {
-      final lmPos = Offset((lm.x + 0.5) * cellW, (lm.y + 0.5) * cellH);
-      canvas.drawCircle(lmPos, cellW * 1.6, Paint()..color = lm.color);
-      canvas.drawCircle(
-        lmPos,
-        cellW * 1.6,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.0
-          ..color = Colors.black87,
-      );
-    }
-
-    final chestCenter = Offset((treasureX + 0.5) * cellW, (treasureY + 0.5) * cellH);
-    _drawMinimapChestIcon(canvas, chestCenter, cellW, t);
-
-    final pPos = Offset((playerX + 0.5) * cellW, (playerY + 0.5) * cellH);
-    canvas.drawCircle(pPos, cellW * 1.4, Paint()..color = Colors.cyanAccent);
-    canvas.drawCircle(pPos, cellW * 2.5 * (1.0 + (t % 1)), Paint()..color = Colors.cyanAccent.withValues(alpha: 0.3));
-
-    _drawCompassOverlay(canvas, size);
-  }
-
-  void _drawMinimapChestIcon(Canvas canvas, Offset center, double cellW, double time) {
-    final pulse = (sin(time * 6) * 0.2 + 1.0);
-    canvas.drawCircle(
-      center,
-      cellW * 1.8 * pulse,
-      Paint()..color = Colors.amber.withValues(alpha: 0.4),
-    );
-
-    final rect = Rect.fromCenter(center: center, width: cellW * 2.2, height: cellW * 1.8);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, const Radius.circular(2)),
-      Paint()..color = const Color(0xFFFFD700),
-    );
-    canvas.drawRect(
-      Rect.fromCenter(center: center, width: cellW * 0.8, height: cellW * 0.8),
-      Paint()..color = const Color(0xFF5D4037),
-    );
-  }
-
-  void _drawCompassOverlay(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-
-    final linePaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.15)
-      ..strokeWidth = 1.0;
-    canvas.drawLine(Offset(center.dx, 14), Offset(center.dx, size.height - 14), linePaint);
-    canvas.drawLine(Offset(14, center.dy), Offset(size.width - 14, center.dy), linePaint);
-
-    void drawText(String label, Offset offset, Color color) {
-      final textSpan = TextSpan(
-        text: label,
-        style: TextStyle(
-          color: color,
-          fontSize: 11,
-          fontWeight: FontWeight.w900,
-          shadows: const [Shadow(color: Colors.black, blurRadius: 4)],
-        ),
-      );
-      final textPainter = TextPainter(
-        text: textSpan,
-        textDirection: TextDirection.ltr,
-      )..layout();
-
-      textPainter.paint(
-        canvas,
-        offset - Offset(textPainter.width / 2, textPainter.height / 2),
-      );
-    }
-
-    drawText('N', Offset(size.width / 2, 8), Colors.redAccent);
-    drawText('S', Offset(size.width / 2, size.height - 8), Colors.white);
-    drawText('W', Offset(8, size.height / 2), Colors.white);
-    drawText('E', Offset(size.width - 8, size.height / 2), Colors.white);
-  }
-
-  @override
-  bool shouldRepaint(covariant _MinimapPainter old) => true;
-}
-
