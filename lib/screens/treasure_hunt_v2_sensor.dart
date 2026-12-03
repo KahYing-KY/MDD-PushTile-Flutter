@@ -235,7 +235,7 @@ class _RandomForestClassifier {
     if (delta > 0) {
       headline = 'Promoted to Next Strength Tier';
       reasons.add('Sustained force reached $fullPct% full presses (>65%).');
-      reasons.add('Garden navigation & reward accuracy reached $accPct%.');
+      reasons.add('Garden navigation & memory accuracy reached $accPct%.');
       reasons.add('$upVotes of 5 decision trees voted to increase resistance.');
     } else if (delta < 0) {
       headline = 'Reduced Target Hold to Support Motor Control';
@@ -266,7 +266,7 @@ class _RandomForestClassifier {
 }
 
 // ===========================================================================
-// Heritage Garden Treasure Walk Domain Models & Visual Entities
+// Singapore Memory Lane Domain Models & Visual Entities
 // ===========================================================================
 enum _GamePhase { setup, playing, done }
 
@@ -286,23 +286,154 @@ enum _KeyColor {
   const _KeyColor(this.label, this.shortCode, this.color, this.tint);
 }
 
-enum _TreatKind {
-  kopi('Kopi Cup', Color(0xFF5D4037)),
-  kayaToast('Kaya Toast', Color(0xFF8D6E63)),
-  mandarin('Mandarin Orange', Color(0xFFEF6C00)),
-  teaPot('Chrysanthemum Tea', Color(0xFFD4A017)),
-  pau('Steamed Pau', Color(0xFFD84315)),
-  mooncake('Heritage Mooncake', Color(0xFFBF7A2B)),
-  apple('Orchard Apple', Color(0xFFC62828)),
-  honey('Golden Honey Jar', Color(0xFFF9A825));
+enum _MemoryCategory {
+  marketTreat('Market Treat'),
+  culturalHoliday('Cultural Tradition'),
+  floraAndFauna('Flora & Fauna'),
+  landmark('Singapore Landmark');
 
-  final String name;
-  final Color color;
-
-  const _TreatKind(this.name, this.color);
+  final String label;
+  const _MemoryCategory(this.label);
 }
 
-enum _MapObjType { door, key, chest, firecracker, clock, treat }
+enum _MemoryItem {
+  // Round 1 — Door 1: Discovering Singapore's Market Treats
+  kopi(
+    'Kopi Cup',
+    'Roasted dark coffee brewed with butter and sugar, poured into a classic kopitiam cup.',
+    _MemoryCategory.marketTreat,
+    Color(0xFF5D4037),
+  ),
+  kayaToast(
+    'Kaya Toast',
+    'Crisp toasted bread spread with fragrant pandan-coconut kaya and a slice of cold butter.',
+    _MemoryCategory.marketTreat,
+    Color(0xFF8D6E63),
+  ),
+  pau(
+    'Steamed Pau',
+    'Soft, fluffy steamed buns with a lucky red dot on top—classic breakfast or tea-time comfort.',
+    _MemoryCategory.marketTreat,
+    Color(0xFFD84315),
+  ),
+  mandarin(
+    'Mandarin Orange',
+    'Sweet citrus fruit shared during festive visits as a symbol of good fortune and warmth.',
+    _MemoryCategory.marketTreat,
+    Color(0xFFEF6C00),
+  ),
+
+  // Round 1 — Door 2: Traditions of Different Cultures & Holidays
+  cnyAngBao(
+    'CNY Red Packet (Ang Bao)',
+    'Crimson envelopes exchanged during Chinese New Year to pass on blessings and good wishes.',
+    _MemoryCategory.culturalHoliday,
+    Color(0xFFC62828),
+  ),
+  deepavaliLamp(
+    'Deepavali Oil Lamp',
+    'Warm glowing clay lamps lit for Deepavali, celebrating light, renewal, and family joy.',
+    _MemoryCategory.culturalHoliday,
+    Color(0xFFD4920B),
+  ),
+  hariRayaKetupat(
+    'Hari Raya Ketupat',
+    'Woven palm-leaf rice parcels served during Hari Raya Aidilfitri alongside open-house feasts.',
+    _MemoryCategory.culturalHoliday,
+    Color(0xFF2E7D32),
+  ),
+  midAutumnLantern(
+    'Mid-Autumn Lantern',
+    'Glowing paper lanterns carried on evening walks under the harvest moon with family and mooncakes.',
+    _MemoryCategory.culturalHoliday,
+    Color(0xFFE65100),
+  ),
+
+  // Round 2: Discover Singapore's Life — Flora and Fauna
+  vandaOrchid(
+    'Vanda Miss Joaquim',
+    'Singapore\'s national hybrid orchid—vibrant rose-purple blooms seen across parks and gardens.',
+    _MemoryCategory.floraAndFauna,
+    Color(0xFFAD1457),
+  ),
+  frangipaniFlower(
+    'Frangipani Blossom',
+    'Creamy white and golden-hearted flowers that drift softly along shady avenues and courtyards.',
+    _MemoryCategory.floraAndFauna,
+    Color(0xFFF9A825),
+  ),
+  smoothOtter(
+    'Singapore Otter',
+    'Playful family otters that swim along Singapore\'s rivers, canals, and coastal waters.',
+    _MemoryCategory.floraAndFauna,
+    Color(0xFF6D4C41),
+  ),
+  hornbillBird(
+    'Oriental Pied Hornbill',
+    'Distinctive black-and-white birds with large curved bills often spotted perched on tall trees.',
+    _MemoryCategory.floraAndFauna,
+    Color(0xFF37474F),
+  ),
+  estuarineCrocodile(
+    'Estuarine Crocodile',
+    'Rare, ancient reptiles of coastal mangroves and wetlands—best admired calmly from afar.',
+    _MemoryCategory.floraAndFauna,
+    Color(0xFF2E7D32),
+  ),
+  sundaPangolin(
+    'Sunda Pangolin',
+    'Shy, scale-covered woodland mammal native to Singapore\'s forested nature reserves.',
+    _MemoryCategory.floraAndFauna,
+    Color(0xFF8D6E63),
+  ),
+
+  // Round 3: Discover Singapore's Landscapes & Landmarks
+  kampongGlam(
+    'Kampong Glam',
+    'Historic quarter known for golden-domed Sultan Mosque, shophouses, textiles, and lively lanes.',
+    _MemoryCategory.landmark,
+    Color(0xFFD4920B),
+  ),
+  gardensByTheBay(
+    'Gardens by the Bay',
+    'Iconic waterfront gardens with towering Supertrees and breezy conservatories beside the bay.',
+    _MemoryCategory.landmark,
+    Color(0xFF2E7D32),
+  ),
+  singaporeFlyer(
+    'Singapore Flyer',
+    'Giant observation wheel offering sweeping views over Marina Bay, city skylines, and the sea.',
+    _MemoryCategory.landmark,
+    Color(0xFF1565C0),
+  ),
+  cableCarRide(
+    'Mount Faber Cable Car',
+    'Scenic cable car glide linking hilltops, harbour views, and Sentosa island.',
+    _MemoryCategory.landmark,
+    Color(0xFFC62828),
+  ),
+  natureReserve(
+    'Nature Reserves',
+    'Lush rainforest trails and boardwalks where city noise fades into bird calls and tall canopy.',
+    _MemoryCategory.landmark,
+    Color(0xFF1B5E20),
+  ),
+  marinaBayFront(
+    'Marina Bay Waterfront',
+    'Scenic promenade around the bay where evening lights reflect on calm waters.',
+    _MemoryCategory.landmark,
+    Color(0xFF00838F),
+  );
+
+  final String name;
+  final String description;
+  final _MemoryCategory category;
+  final Color color;
+
+  const _MemoryItem(this.name, this.description, this.category, this.color);
+}
+
+enum _MapObjType { door, key, chest, firecracker, clock, treat, amulet }
 
 enum _MoveDir {
   left(0, -1, 0, 'LEFT', 'T1', '1 / ← / A', Icons.arrow_back_rounded),
@@ -372,7 +503,7 @@ enum _MoveDir {
 }
 
 class _CourtyardDoor {
-  final int stage; // 1 = Tea Gate, 2 = Moon Gate, 3 = Vault Gate
+  final int stage; // 1 = Market Treats Door, 2 = Cultural Traditions Door, 3 = Next Chapter Door
   final String name;
   final String rewardName;
   final int bonusPoints;
@@ -404,7 +535,7 @@ class _MapObject {
   final int y;
   final int stage; // 1, 2, or 3 for linked progression
   final _KeyColor? keyColor;
-  final _TreatKind? treatKind;
+  final _MemoryItem? treatKind;
   bool collected;
 
   _MapObject({
@@ -424,7 +555,7 @@ class _MapObject {
 }
 
 class _TreatTask {
-  final _TreatKind kind;
+  final _MemoryItem kind;
   final int stage;
   bool collected;
 
@@ -432,6 +563,18 @@ class _TreatTask {
     required this.kind,
     required this.stage,
     this.collected = false,
+  });
+}
+
+class _MemoryNoteInfo {
+  final _MemoryItem item;
+  final String stageLabel;
+  final int pointsAwarded;
+
+  const _MemoryNoteInfo({
+    required this.item,
+    required this.stageLabel,
+    required this.pointsAwarded,
   });
 }
 
@@ -487,9 +630,8 @@ PressResult _classifyHoldRatio(double heldSeconds, double targetDuration) {
   return PressResult.none;
 }
 
-
 // ===========================================================================
-// Main Screen: Heritage Garden Treasure Walk (USB Serial Port & 4-Tile Mode)
+// Main Screen: Singapore Memory Lane Treasure Walk
 // ===========================================================================
 class TreasureHuntV2SensorPortScreen extends StatefulWidget {
   const TreasureHuntV2SensorPortScreen({super.key});
@@ -505,17 +647,14 @@ class _TreasureHuntV2SensorPortScreenState
   static const int gridSize = 15;
   static const int maxLevels = 3;
   static const double maxClockSec = 120.0;
+  static const int amuletUnlockFullPresses = 5;
+  static const double memoryNoteDurationSec = 15.0;
   static const Point<int> spawnPos = Point(2, 2);
 
   static const double _hallFullDelta = 350.0;
   static const double _fsrFullDelta = 800.0;
 
-  static const Map<String, _MoveDir> _nfcDirectionMap = {
-    // 'AA BB CC 01': _MoveDir.left,
-    // 'AA BB CC 02': _MoveDir.up,
-    // 'AA BB CC 03': _MoveDir.down,
-    // 'AA BB CC 04': _MoveDir.right,
-  };
+  static const Map<String, _MoveDir> _nfcDirectionMap = {};
 
   late final Ticker _ticker;
   late final FlSerial _serialPort;
@@ -553,9 +692,17 @@ class _TreasureHuntV2SensorPortScreenState
   // Controls, camera & keyboard tracking
   _MoveDir _selectedDir = _MoveDir.right;
   bool _autoAimSensor = false;
-  bool _showHintPath = true;
+  // Hint trail starts OFF by default; unlocked by collecting the Reward Amulet
+  bool _showHintPath = false;
+  bool _amuletSpawnedThisLevel = false;
+  bool _amuletCollectedThisLevel = false;
   bool _followCamera = true;
   bool _isPaused = false;
+
+  // Timed 15-second memory note state
+  _MemoryNoteInfo? _activeMemoryNote;
+  double _memoryNoteRemainingSec = 0.0;
+
   final Map<int, double> _lanePressStarts = {};
   final Map<int, Set<LogicalKeyboardKey>> _heldKeysByCell = {
     0: <LogicalKeyboardKey>{},
@@ -648,6 +795,18 @@ class _TreasureHuntV2SensorPortScreenState
 
   _MoveDir get _effectiveSensorDir =>
       _autoAimSensor ? (_hintDir ?? _selectedDir) : _selectedDir;
+
+  String get _levelThemeName => switch (_level) {
+        1 => 'Round 1: Food & Cultural Traditions',
+        2 => 'Round 2: Singapore Flora & Fauna',
+        _ => 'Round 3: Singapore Landmarks',
+      };
+
+  String get _levelSubtitle => switch (_level) {
+        1 => 'Discover Market Treats, Cultural Holidays & Unlock Next Chapter',
+        2 => 'Spot Orchids, Frangipani, Otters, Hornbills & Native Wildlife',
+        _ => 'Visit Kampong Glam, Gardens by the Bay, Flyer, Cable Car & Reserves',
+      };
 
   @override
   void initState() {
@@ -865,7 +1024,7 @@ class _TreasureHuntV2SensorPortScreenState
         }
       });
 
-      if (_phase != _GamePhase.playing || _isPaused) {
+      if (_phase != _GamePhase.playing || _isPaused || _activeMemoryNote != null) {
         _lastActiveNfcUid = nfcUid;
         return;
       }
@@ -919,7 +1078,6 @@ class _TreasureHuntV2SensorPortScreenState
     }
   }
 
-
   // =========================================================================
   // Direct Global Keyboard Mapping (1/2/3/4, WASD, and Arrow Keys)
   // =========================================================================
@@ -952,7 +1110,9 @@ class _TreasureHuntV2SensorPortScreenState
   }
 
   bool _handleHardwareKey(KeyEvent event) {
-    if (_phase != _GamePhase.playing || _isPaused) return false;
+    if (_phase != _GamePhase.playing || _isPaused || _activeMemoryNote != null) {
+      return false;
+    }
     final cell = _logicalKeyToCell(event.logicalKey);
     if (cell == null) return false;
     if (event is KeyRepeatEvent) return true;
@@ -975,14 +1135,8 @@ class _TreasureHuntV2SensorPortScreenState
   }
 
   // =========================================================================
-  // 3x3 Heritage Garden Park Layout with 3 Linked Courtyard Doors
+  // 3x3 Singapore Memory Lane Layout with 3 Linked Doors
   // =========================================================================
-  String get _levelThemeName => switch (_level) {
-        1 => 'Morning Kopitiam Garden',
-        2 => 'Botanical Tea Courtyard',
-        _ => 'Grand Reunion Pavilion',
-      };
-
   void _buildParkLayout() {
     _grid = List.generate(
       gridSize,
@@ -1000,24 +1154,22 @@ class _TreasureHuntV2SensorPortScreenState
       }
     }
 
-    // Open intra-region footbridges + 3 gated courtyard doorway tiles
     const openBridges = <Point<int>>[
-      Point(2, 5),  // Region A: Zone 1 <-> Zone 4
+      Point(2, 5), // Region A: Zone 1 <-> Zone 4
       Point(10, 2), // Region B: Zone 2 <-> Zone 3
-      Point(7, 5),  // Region B: Zone 2 <-> Zone 5
+      Point(7, 5), // Region B: Zone 2 <-> Zone 5
       Point(12, 5), // Region B: Zone 3 <-> Zone 6
       Point(10, 7), // Region B: Zone 5 <-> Zone 6
       Point(5, 12), // Region C: Zone 7 <-> Zone 8
       // Doorway tiles (passable once unlocked):
-      Point(5, 2),   // Door 1: Jade Tea Gate (Region A -> B)
-      Point(7, 10),  // Door 2: Crimson Moon Gate (Region B -> C)
-      Point(10, 12), // Door 3: Golden Vault Gate (Region C -> D Vault)
+      Point(5, 2), // Door 1: Market Treats Door (Region A -> B)
+      Point(7, 10), // Door 2: Cultural Traditions Door (Region B -> C)
+      Point(10, 12), // Door 3: Next Chapter Door (Region C -> D)
     ];
     for (final p in openBridges) {
       _grid[p.y][p.x] = _TileKind.bridge;
     }
 
-    // Decorative Koi Ponds placed cleanly in corners away from bridges/doors
     const ponds = <Point<int>>[
       Point(1, 4),
       Point(9, 1),
@@ -1176,82 +1328,153 @@ class _TreasureHuntV2SensorPortScreenState
     _particles.clear();
     _selectedDir = _MoveDir.right;
     _hasMasterKey = false;
+    _showHintPath = false;
+    _amuletSpawnedThisLevel = false;
+    _amuletCollectedThisLevel = false;
+    _activeMemoryNote = null;
+    _memoryNoteRemainingSec = 0.0;
     _objects = [];
     _treatList = [];
     _chestPos = const Point(12, 12);
 
-    // 3 linked Heritage Courtyard Doors leading to the Treasure Chest
-    _doors = [
-      _CourtyardDoor(
-        stage: 1,
-        name: 'Jade Tea Gate',
-        rewardName: 'Morning Kopi Coin',
-        bonusPoints: 15,
-        bonusSeconds: 15.0,
-        x: 5,
-        y: 2,
-        color: const Color(0xFF2E7D32),
-        isHorizontalPass: true,
-      ),
-      _CourtyardDoor(
-        stage: 2,
-        name: 'Crimson Moon Gate',
-        rewardName: 'Lucky Red Packet',
-        bonusPoints: 20,
-        bonusSeconds: 15.0,
-        x: 7,
-        y: 10,
-        color: const Color(0xFFC62828),
-        isHorizontalPass: false,
-      ),
-      _CourtyardDoor(
-        stage: 3,
-        name: 'Golden Vault Gate',
-        rewardName: 'Jade Keepsake',
-        bonusPoints: 25,
-        bonusSeconds: 10.0,
-        x: 10,
-        y: 12,
-        color: const Color(0xFFD4920B),
-        isHorizontalPass: true,
-      ),
-    ];
+    // 3 distinct doors per round:
+    // Door 1: Market Treats / Flora / Landmarks intro
+    // Door 2: Cultural Traditions & Holidays / Wildlife / Scenic Spots
+    // Door 3: Next Chapter Gate
+    _doors = switch (levelNum) {
+      1 => [
+          _CourtyardDoor(
+            stage: 1,
+            name: 'Singapore Market Treats Door',
+            rewardName: 'Kopitiam Memory Stamp',
+            bonusPoints: 15,
+            bonusSeconds: 15.0,
+            x: 5,
+            y: 2,
+            color: const Color(0xFF2E7D32),
+            isHorizontalPass: true,
+          ),
+          _CourtyardDoor(
+            stage: 2,
+            name: 'Cultural Traditions Door',
+            rewardName: 'Festive Heritage Blessing',
+            bonusPoints: 20,
+            bonusSeconds: 15.0,
+            x: 7,
+            y: 10,
+            color: const Color(0xFFC62828),
+            isHorizontalPass: false,
+          ),
+          _CourtyardDoor(
+            stage: 3,
+            name: 'Next Chapter Gate',
+            rewardName: 'Chapter Key Token',
+            bonusPoints: 25,
+            bonusSeconds: 10.0,
+            x: 10,
+            y: 12,
+            color: const Color(0xFFD4920B),
+            isHorizontalPass: true,
+          ),
+        ],
+      2 => [
+          _CourtyardDoor(
+            stage: 1,
+            name: 'Singapore Flora Door',
+            rewardName: 'Orchid Garden Badge',
+            bonusPoints: 15,
+            bonusSeconds: 15.0,
+            x: 5,
+            y: 2,
+            color: const Color(0xFF2E7D32),
+            isHorizontalPass: true,
+          ),
+          _CourtyardDoor(
+            stage: 2,
+            name: 'Singapore Fauna Door',
+            rewardName: 'Wildlife Watcher Charm',
+            bonusPoints: 20,
+            bonusSeconds: 15.0,
+            x: 7,
+            y: 10,
+            color: const Color(0xFF00796B),
+            isHorizontalPass: false,
+          ),
+          _CourtyardDoor(
+            stage: 3,
+            name: 'Next Chapter Gate',
+            rewardName: 'Nature Sanctuary Pass',
+            bonusPoints: 25,
+            bonusSeconds: 10.0,
+            x: 10,
+            y: 12,
+            color: const Color(0xFFD4920B),
+            isHorizontalPass: true,
+          ),
+        ],
+      _ => [
+          _CourtyardDoor(
+            stage: 1,
+            name: 'Heritage Quarters Door',
+            rewardName: 'Kampong Glam Keepsake',
+            bonusPoints: 15,
+            bonusSeconds: 15.0,
+            x: 5,
+            y: 2,
+            color: const Color(0xFFD4920B),
+            isHorizontalPass: true,
+          ),
+          _CourtyardDoor(
+            stage: 2,
+            name: 'Skyline & Bay Door',
+            rewardName: 'Marina Bay Postcard',
+            bonusPoints: 20,
+            bonusSeconds: 15.0,
+            x: 7,
+            y: 10,
+            color: const Color(0xFF1565C0),
+            isHorizontalPass: false,
+          ),
+          _CourtyardDoor(
+            stage: 3,
+            name: 'Next Chapter Gate',
+            rewardName: 'Grand Memory Key',
+            bonusPoints: 25,
+            bonusSeconds: 10.0,
+            x: 10,
+            y: 12,
+            color: const Color(0xFFC62828),
+            isHorizontalPass: true,
+          ),
+        ],
+    };
 
     final keyColors = [_KeyColor.gold, _KeyColor.jade, _KeyColor.ruby];
     _requiredKeyColor = keyColors[(levelNum - 1) % keyColors.length];
 
-    // Senior-relatable market treats grouped by level theme
-    final levelTreats = switch (levelNum) {
-      1 => [
-          _TreatKind.kopi,
-          _TreatKind.kayaToast,
-          _TreatKind.mandarin,
-          _TreatKind.pau,
-        ],
-      2 => [
-          _TreatKind.teaPot,
-          _TreatKind.mooncake,
-          _TreatKind.honey,
-          _TreatKind.mandarin,
-        ],
-      _ => [
-          _TreatKind.apple,
-          _TreatKind.pau,
-          _TreatKind.teaPot,
-          _TreatKind.mooncake,
-        ],
+    // Stage 1 items (unlock Door 1) & Stage 2 items (unlock Door 2)
+    final stage1Items = switch (levelNum) {
+      1 => [_MemoryItem.kopi, _MemoryItem.kayaToast],
+      2 => [_MemoryItem.vandaOrchid, _MemoryItem.frangipaniFlower],
+      _ => [_MemoryItem.kampongGlam, _MemoryItem.natureReserve],
+    };
+
+    final stage2Items = switch (levelNum) {
+      1 => [_MemoryItem.cnyAngBao, _MemoryItem.deepavaliLamp],
+      2 => [_MemoryItem.smoothOtter, _MemoryItem.hornbillBird],
+      _ => [_MemoryItem.gardensByTheBay, _MemoryItem.singaporeFlyer],
     };
 
     int uid = 0;
 
-    // Region A (Zones 1 & 4): 2 Stage-1 Treats -> Unlocks Door 1 (Jade Tea Gate)
+    // Region A (Zones 1 & 4): Stage-1 Items -> Unlocks Door 1
     final regionASpots = _collectRegionSpots({1, 4});
-    for (int i = 0; i < 2 && regionASpots.isNotEmpty; i++) {
+    for (int i = 0; i < stage1Items.length && regionASpots.isNotEmpty; i++) {
       final p = regionASpots.removeLast();
-      final kind = levelTreats[i];
+      final kind = stage1Items[i];
       _treatList.add(_TreatTask(kind: kind, stage: 1));
       _objects.add(_MapObject(
-        uid: 'treat_${uid++}',
+        uid: 'item1_${uid++}',
         type: _MapObjType.treat,
         x: p.x,
         y: p.y,
@@ -1260,14 +1483,14 @@ class _TreasureHuntV2SensorPortScreenState
       ));
     }
 
-    // Region B (Zones 2, 3, 5, 6): 2 Stage-2 Treats -> Unlocks Door 2 (Crimson Moon Gate)
+    // Region B (Zones 2, 3, 5, 6): Stage-2 Items -> Unlocks Door 2
     final regionBSpots = _collectRegionSpots({2, 3, 5, 6});
-    for (int i = 2; i < 4 && regionBSpots.isNotEmpty; i++) {
+    for (int i = 0; i < stage2Items.length && regionBSpots.isNotEmpty; i++) {
       final p = regionBSpots.removeLast();
-      final kind = levelTreats[i];
+      final kind = stage2Items[i];
       _treatList.add(_TreatTask(kind: kind, stage: 2));
       _objects.add(_MapObject(
-        uid: 'treat_${uid++}',
+        uid: 'item2_${uid++}',
         type: _MapObjType.treat,
         x: p.x,
         y: p.y,
@@ -1276,7 +1499,7 @@ class _TreasureHuntV2SensorPortScreenState
       ));
     }
 
-    // Region C (Zones 7 & 8): Master Heritage Key -> Unlocks Door 3 & Grand Chest
+    // Region C (Zones 7 & 8): Master Key -> Unlocks Door 3 (Next Chapter Gate)
     final regionCSpots = _collectRegionSpots({7, 8});
     if (regionCSpots.isNotEmpty) {
       final keyPos = regionCSpots.removeLast();
@@ -1290,7 +1513,7 @@ class _TreasureHuntV2SensorPortScreenState
       ));
     }
 
-    // Region D (Zone 9): Grand Family Treasure Chest
+    // Region D (Zone 9): Chapter Chest
     _objects.add(_MapObject(
       uid: 'chest_${uid++}',
       type: _MapObjType.chest,
@@ -1300,7 +1523,7 @@ class _TreasureHuntV2SensorPortScreenState
       keyColor: _requiredKeyColor,
     ));
 
-    // Place Vintage Pocket Watches (+15s) across Regions A, B, C
+    // Pocket Watches (+15s)
     for (final pool in [regionASpots, regionBSpots, regionCSpots]) {
       if (pool.isNotEmpty) {
         final p = pool.removeLast();
@@ -1313,8 +1536,7 @@ class _TreasureHuntV2SensorPortScreenState
       }
     }
 
-    // Place Festive Firecrackers (hop over with a FULL push for +5 pts!)
-    // Avoid tiles directly next to bridges/doors so entryways remain clear
+    // Festive Firecrackers
     bool nearDoorOrBridge(Point<int> p) {
       for (final d in _doors) {
         if ((p.x - d.x).abs() + (p.y - d.y).abs() <= 1) return true;
@@ -1325,7 +1547,9 @@ class _TreasureHuntV2SensorPortScreenState
     final hazardSpots = <Point<int>>[
       ...regionASpots.where((p) => !nearDoorOrBridge(p)).take(1),
       ...regionBSpots.where((p) => !nearDoorOrBridge(p)).take(2 + levelNum),
-      ...regionCSpots.where((p) => !nearDoorOrBridge(p)).take(1 + (levelNum > 1 ? 1 : 0)),
+      ...regionCSpots
+          .where((p) => !nearDoorOrBridge(p))
+          .take(1 + (levelNum > 1 ? 1 : 0)),
     ];
     for (final p in hazardSpots) {
       _objects.add(_MapObject(
@@ -1337,6 +1561,58 @@ class _TreasureHuntV2SensorPortScreenState
     }
 
     _recomputeRoute();
+  }
+
+  void _spawnRewardAmuletNearPlayer() {
+    if (_amuletSpawnedThisLevel || _amuletCollectedThisLevel) return;
+    _amuletSpawnedThisLevel = true;
+
+    Point<int>? bestSpot;
+    int bestDist = 9999;
+
+    for (int radius = 1; radius <= 3; radius++) {
+      for (int dy = -radius; dy <= radius; dy++) {
+        for (int dx = -radius; dx <= radius; dx++) {
+          if (dx == 0 && dy == 0) continue;
+          final tx = _playerX + dx;
+          final ty = _playerY + dy;
+          if (!_isWalkableBase(tx, ty)) continue;
+          if (_doorAt(tx, ty) != null) continue;
+          if (tx == _chestPos.x && ty == _chestPos.y) continue;
+          if (_objectAt(tx, ty) != null) continue;
+          final dist = dx.abs() + dy.abs();
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestSpot = Point(tx, ty);
+          }
+        }
+      }
+      if (bestSpot != null) break;
+    }
+
+    if (bestSpot != null) {
+      _objects.add(_MapObject(
+        uid: 'amulet_$_level',
+        type: _MapObjType.amulet,
+        x: bestSpot.x,
+        y: bestSpot.y,
+      ));
+      _spawnPopup(
+        bestSpot.x + 0.5,
+        bestSpot.y + 0.2,
+        'HINT AMULET!',
+        const Color(0xFFD4A017),
+      );
+      _spawnBurst(
+        bestSpot.x + 0.5,
+        bestSpot.y + 0.5,
+        const Color(0xFFFFD54F),
+        count: 18,
+      );
+      _feedbackText =
+          '5 Full Presses reached! A golden Hint Amulet appeared nearby — walk over it to light up the hint trail!';
+      _feedbackColor = const Color(0xFF9A6700);
+    }
   }
 
   _MapObject? _objectAt(int x, int y) {
@@ -1405,7 +1681,6 @@ class _TreasureHuntV2SensorPortScreenState
       return best;
     }
 
-    // Stage 1: Collect Stage-1 treats -> Open Door 1
     final door1 = _doors[0];
     if (!door1.opened) {
       final s1 = _objects.where(
@@ -1413,7 +1688,6 @@ class _TreasureHuntV2SensorPortScreenState
       return nearestOf(s1) ?? Point(door1.x, door1.y);
     }
 
-    // Stage 2: Collect Stage-2 treats -> Open Door 2
     final door2 = _doors[1];
     if (!door2.opened) {
       final s2 = _objects.where(
@@ -1421,7 +1695,6 @@ class _TreasureHuntV2SensorPortScreenState
       return nearestOf(s2) ?? Point(door2.x, door2.y);
     }
 
-    // Stage 3: Collect Master Key -> Open Door 3
     final door3 = _doors[2];
     if (!door3.opened) {
       if (!_hasMasterKey) {
@@ -1432,7 +1705,6 @@ class _TreasureHuntV2SensorPortScreenState
       return Point(door3.x, door3.y);
     }
 
-    // Stage 4: Open Grand Treasure Chest
     return _chestPos;
   }
 
@@ -1443,7 +1715,7 @@ class _TreasureHuntV2SensorPortScreenState
   }
 
   // =========================================================================
-  // Clearcut Instructions Popup (Auto-shown on Start & via AppBar Button)
+  // Paged Senior-Friendly Tutorial Dialog (One Step per Page)
   // =========================================================================
   Future<void> _showInstructionsDialog({bool isFirstLaunch = false}) async {
     setState(() => _isPaused = true);
@@ -1451,189 +1723,340 @@ class _TreasureHuntV2SensorPortScreenState
       context: context,
       barrierDismissible: false,
       builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: const Color(0xFFFFFBF2),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
-            side: const BorderSide(color: Color(0xFF8D5524), width: 2.5),
-          ),
-          titlePadding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
-          contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF5D2A18),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.menu_book_rounded,
-                    color: Color(0xFFFFE082), size: 24),
+        int pageIndex = 0;
+        const int totalPages = 5;
+
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            Widget buildPageContent() {
+              switch (pageIndex) {
+                case 0:
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _tutorialBadge(
+                        icon: Icons.pets_rounded,
+                        color: const Color(0xFFE65100),
+                        label: 'Page 1 of 5 • Meet Your Companion',
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 72,
+                            height: 72,
+                            child: CustomPaint(
+                              painter: _MiniCharacterPainter(
+                                facing: _MoveDir.right,
+                                animTime: 0.4,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          const Expanded(
+                            child: Text(
+                              'A stroll down Singapore memory lane with your chubby cat!',
+                              style: TextStyle(
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF4E2A1E),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      const Text(
+                        '• Round 1: Market treats & cultural holidays (CNY, Deepavali, Hari Raya, Mid-Autumn).\n'
+                        '• Round 2: Singapore flora & fauna (orchids, frangipani, otters, hornbills & more).\n'
+                        '• Round 3: Singapore landmarks (Kampong Glam, Gardens by the Bay, Flyer, Cable Car & Nature Reserves).',
+                        style: TextStyle(fontSize: 15, height: 1.5),
+                      ),
+                    ],
+                  );
+
+                case 1:
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _tutorialBadge(
+                        icon: Icons.pan_tool_rounded,
+                        color: const Color(0xFF2E7D32),
+                        label: 'Page 2 of 5 • How to Move (Full Push)',
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE8F5E9),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: Colors.green.shade400),
+                        ),
+                        child: Text(
+                          'Hold any direction tile (or keys 1/←/A, 2/↑/W, 3/↓/S, 4/→/D) until the bar reaches FULL (${_targetHoldSec.toStringAsFixed(1)}s).',
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1B5E20),
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      const Text(
+                        '• A FULL push gives your cat a 2-tile stride and lets your cat hop safely over firecrackers for +5 bonus points.\n'
+                        '• Take your time—there is no rush when learning the controls.',
+                        style: TextStyle(fontSize: 15, height: 1.5),
+                      ),
+                    ],
+                  );
+
+                case 2:
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _tutorialBadge(
+                        icon: Icons.auto_awesome_rounded,
+                        color: const Color(0xFFD4920B),
+                        label: 'Page 3 of 5 • Hint Amulet & Trail',
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 56,
+                            height: 56,
+                            child: CustomPaint(
+                              painter: _MiniObjectPainter(
+                                type: _MapObjType.amulet,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Text(
+                              'The hint trail is off at the start so you can explore freely.',
+                              style: TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF4E2A1E),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      const Text(
+                        '• After $amuletUnlockFullPresses full presses (in any direction), a golden Hint Amulet appears near your cat.\n'
+                        '• Walk over the amulet to collect it and turn on the glowing hint trail toward your next goal.',
+                        style: TextStyle(fontSize: 15, height: 1.5),
+                      ),
+                    ],
+                  );
+
+                case 3:
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _tutorialBadge(
+                        icon: Icons.note_alt_rounded,
+                        color: const Color(0xFF1565C0),
+                        label: 'Page 4 of 5 • Memory Notes (15s)',
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 56,
+                            height: 56,
+                            child: CustomPaint(
+                              painter: _MiniObjectPainter(
+                                type: _MapObjType.treat,
+                                treatKind: _MemoryItem.kopi,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Text(
+                              'Each discovery pops up a short memory card.',
+                              style: TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF4E2A1E),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      const Text(
+                        '• Whenever you pick up a treat, tradition, wildlife item, or landmark, a brief note appears with its name and story.\n'
+                        '• It automatically closes after 15 seconds—or tap "Continue" whenever you are ready.',
+                        style: TextStyle(fontSize: 15, height: 1.5),
+                      ),
+                    ],
+                  );
+
+                default:
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _tutorialBadge(
+                        icon: Icons.door_front_door_rounded,
+                        color: const Color(0xFFC62828),
+                        label: 'Page 5 of 5 • Three Doors & Chapter Key',
+                      ),
+                      const SizedBox(height: 12),
+                      _guideElementRow(
+                        _MiniObjectPainter(
+                          type: _MapObjType.door,
+                          doorColor: const Color(0xFF2E7D32),
+                        ),
+                        'First & Second Doors',
+                        'Collect each section\'s items to unlock the first door (treats/flora/landmarks) and second door (traditions/fauna/bay).',
+                      ),
+                      _guideElementRow(
+                        _MiniObjectPainter(
+                          type: _MapObjType.key,
+                          keyColor: _KeyColor.gold,
+                        ),
+                        'Key & Third Door (Next Chapter)',
+                        'Pick up the key to open the third door, unlock the chapter chest, and move on to the next round.',
+                      ),
+                      _guideElementRow(
+                        _MiniObjectPainter(type: _MapObjType.clock),
+                        'Pocket Watch (+15s) & Firecrackers',
+                        'Watches add 15 seconds. Hop over firecrackers with a FULL push for +5 points.',
+                      ),
+                    ],
+                  );
+              }
+            }
+
+            return AlertDialog(
+              backgroundColor: const Color(0xFFFFFBF2),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+                side: const BorderSide(color: Color(0xFF8D5524), width: 2.5),
               ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'How to Play — Garden Treasure Walk',
+              titlePadding: const EdgeInsets.fromLTRB(22, 18, 22, 8),
+              contentPadding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
+              title: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF5D2A18),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(Icons.menu_book_rounded,
+                        color: Color(0xFFFFE082), size: 24),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'How to Play — Memory Lane Walk',
                       style: TextStyle(
                         fontSize: 19,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFF4E2A1E),
                       ),
                     ),
-                    Text(
-                      'A clear step-by-step guide before you stroll',
-                      style: TextStyle(fontSize: 12.5, color: Colors.black54),
+                  ),
+                ],
+              ),
+              content: SizedBox(
+                width: 540,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: List.generate(totalPages, (idx) {
+                        final active = idx == pageIndex;
+                        return Container(
+                          width: active ? 22 : 9,
+                          height: 9,
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          decoration: BoxDecoration(
+                            color: active
+                                ? const Color(0xFFE65100)
+                                : const Color(0xFFD7C29E),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: 14),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: buildPageContent(),
+                      ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-          content: SizedBox(
-            width: 560,
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Section 1: Clear Goal
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFF3DC),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFD4A017)),
+              actions: [
+                if (pageIndex > 0)
+                  OutlinedButton.icon(
+                    onPressed: () => setDialogState(() => pageIndex--),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(125, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
-                    child: const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '1. Your Goal (3 Linked Courtyards)',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF5D2A18),
-                          ),
-                        ),
-                        SizedBox(height: 6),
-                        Text(
-                          '• Collect each courtyard\'s familiar Market Treats (Kopi, Kaya Toast, Tea, Pau) to unlock the Heritage Door ahead.\n'
-                          '• Opening each door awards a bonus reward (extra points + extra time) and opens the next garden!\n'
-                          '• Grab the Master Key in the third garden to open the Golden Vault Gate and unlock the Grand Family Treasure Chest.',
-                          style: TextStyle(fontSize: 13.5, height: 1.45),
-                        ),
-                      ],
+                    icon: const Icon(Icons.arrow_back_rounded),
+                    label: const Text(
+                      'Previous',
+                      style:
+                          TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                     ),
                   ),
-                  const SizedBox(height: 12),
-
-                  // Section 2: How to Move (Full Push Focus ONLY)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE8F5E9),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.green.shade400),
+                if (pageIndex < totalPages - 1)
+                  FilledButton.icon(
+                    onPressed: () => setDialogState(() => pageIndex++),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF5D2A18),
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(140, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          '2. How to Move (Aim for a FULL Push!)',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1B5E20),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '• Press and hold any direction tile (or keys 1/←/A, 2/↑/W, 3/↓/S, 4/→/D) until the green bar fills all the way to FULL (${_targetHoldSec.toStringAsFixed(1)}s).\n'
-                          '• A FULL Push gives Fox a strong 2-tile stride and lets Fox hop cleanly over festive firecrackers for +5 bonus points!\n'
-                          '• Follow the glowing golden trail if you ever want a gentle hint.',
-                          style: const TextStyle(fontSize: 13.5, height: 1.45),
-                        ),
-                      ],
+                    icon: const Icon(Icons.arrow_forward_rounded),
+                    label: const Text(
+                      'Next Step',
+                      style:
+                          TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Section 3: What Each Element Does (Visual Icons)
-                  const Text(
-                    '3. What Each Garden Element Does',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF5D2A18),
+                  )
+                else
+                  FilledButton.icon(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFE65100),
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(200, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: const Icon(Icons.play_arrow_rounded, size: 24),
+                    label: Text(
+                      isFirstLaunch
+                          ? 'Start Memory Walk!'
+                          : 'Resume Garden Walk',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  _guideElementRow(
-                    _MiniObjectPainter(
-                      type: _MapObjType.treat,
-                      treatKind: _TreatKind.kopi,
-                    ),
-                    'Market Treats (Kopi, Kaya Toast, Tea, Pau)',
-                    'Collect both treats in a courtyard (+8 pts each) to unlock the next Heritage Door.',
-                  ),
-                  _guideElementRow(
-                    _MiniObjectPainter(
-                      type: _MapObjType.door,
-                      doorColor: const Color(0xFF2E7D32),
-                    ),
-                    'Heritage Doors (Tea, Moon & Vault Gates)',
-                    'Walk into an unlocked door to enter the next courtyard and claim a minor reward (+15 to +25 pts & extra time!).',
-                  ),
-                  _guideElementRow(
-                    _MiniObjectPainter(
-                      type: _MapObjType.key,
-                      keyColor: _KeyColor.gold,
-                    ),
-                    'Master Heritage Key',
-                    'Found after the Moon Gate (+15 pts). Unlocks the Golden Vault Gate and Grand Treasure Chest.',
-                  ),
-                  _guideElementRow(
-                    _MiniObjectPainter(
-                      type: _MapObjType.chest,
-                      keyColor: _KeyColor.gold,
-                    ),
-                    'Grand Family Treasure Chest',
-                    'Waiting inside the final Vault. Open it to finish the garden and advance to the next level!',
-                  ),
-                  _guideElementRow(
-                    _MiniObjectPainter(type: _MapObjType.clock),
-                    'Vintage Pocket Watch (+15s)',
-                    'Refills 15 seconds on your lantern clock and awards +5 bonus points.',
-                  ),
-                  _guideElementRow(
-                    _MiniObjectPainter(type: _MapObjType.firecracker),
-                    'Festive Firecracker',
-                    'Use a FULL Push to hop right over it (+5 pts)! Stepping directly onto one costs 5 pts & 5s.',
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            FilledButton.icon(
-              onPressed: () => Navigator.of(ctx).pop(),
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFE65100),
-                foregroundColor: Colors.white,
-                minimumSize: const Size(200, 48),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-              ),
-              icon: const Icon(Icons.play_arrow_rounded, size: 24),
-              label: Text(
-                isFirstLaunch ? 'Let\'s Start Walking!' : 'Resume Garden Walk',
-                style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
+              ],
+            );
+          },
         );
       },
     );
@@ -1645,11 +2068,41 @@ class _TreasureHuntV2SensorPortScreenState
     }
   }
 
+  Widget _tutorialBadge({
+    required IconData icon,
+    required Color color,
+    required String label,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _guideElementRow(
       CustomPainter painter, String title, String description) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 7),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
@@ -1657,7 +2110,7 @@ class _TreasureHuntV2SensorPortScreenState
       ),
       child: Row(
         children: [
-          SizedBox(width: 34, height: 34, child: CustomPaint(painter: painter)),
+          SizedBox(width: 36, height: 36, child: CustomPaint(painter: painter)),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -1666,15 +2119,177 @@ class _TreasureHuntV2SensorPortScreenState
                 Text(title,
                     style: const TextStyle(
                         fontWeight: FontWeight.bold,
-                        fontSize: 13.5,
+                        fontSize: 14,
                         color: Color(0xFF3E2723))),
                 Text(description,
                     style:
-                        const TextStyle(fontSize: 12.5, color: Colors.black87)),
+                        const TextStyle(fontSize: 13, color: Colors.black87)),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  // =========================================================================
+  // 15-Second Memory Note Overlay
+  // =========================================================================
+  void _openMemoryNote(_MemoryNoteInfo info) {
+    _lanePressStarts.clear();
+    for (final s in _heldKeysByCell.values) {
+      s.clear();
+    }
+    _sensorInPress = false;
+    _sensorPeakDepth = 0.0;
+    _sensorPressDir = null;
+    _activeMemoryNote = info;
+    _memoryNoteRemainingSec = memoryNoteDurationSec;
+  }
+
+  void _dismissMemoryNote() {
+    if (_activeMemoryNote == null) return;
+    _activeMemoryNote = null;
+    _memoryNoteRemainingSec = 0.0;
+    _lastTickElapsed = Duration.zero;
+    setState(() {});
+  }
+
+  Widget _buildMemoryNoteOverlay() {
+    final note = _activeMemoryNote;
+    if (note == null) return const SizedBox.shrink();
+
+    final progress =
+        (_memoryNoteRemainingSec / memoryNoteDurationSec).clamp(0.0, 1.0);
+    final secsCeil = _memoryNoteRemainingSec.ceil().clamp(0, 15);
+
+    return Positioned.fill(
+      child: Container(
+        color: Colors.black.withValues(alpha: 0.45),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFFBF2),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: note.item.color, width: 3),
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black38,
+                  blurRadius: 16,
+                  offset: Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: note.item.color.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '${note.stageLabel} • +${note.pointsAwarded} pts',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.bold,
+                          color: note.item.color,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      'Closes in ${secsCeil}s',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.black54,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: 68,
+                  height: 68,
+                  child: CustomPaint(
+                    painter: _MiniObjectPainter(
+                      type: _MapObjType.treat,
+                      treatKind: note.item,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  note.item.name,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF3E2723),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  note.item.category.label,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: note.item.color,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  note.item.description,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    height: 1.45,
+                    color: Colors.black87,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 7,
+                    color: note.item.color,
+                    backgroundColor: Colors.black12,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _dismissMemoryNote,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: note.item.color,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size.fromHeight(46),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text(
+                      'Continue Walking',
+                      style:
+                          TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1715,7 +2330,7 @@ class _TreasureHuntV2SensorPortScreenState
       _phase = _GamePhase.playing;
       _isPaused = true;
       _feedbackText =
-          'Level 1 ($_levelThemeName): Collect 2 Market Treats to open the Jade Tea Gate!';
+          '$_levelThemeName: Collect items to unlock each door and continue down memory lane!';
       _feedbackColor = kTeal;
     });
     if (!_ticker.isActive) _ticker.start();
@@ -1736,6 +2351,18 @@ class _TreasureHuntV2SensorPortScreenState
     final dt = (elapsed - _lastTickElapsed).inMilliseconds / 1000.0;
     _lastTickElapsed = elapsed;
     if (dt <= 0 || dt > 0.5) return;
+
+    // While a 15-second memory note is displayed, count down the note timer
+    // without draining the player's walk clock.
+    if (_activeMemoryNote != null) {
+      _memoryNoteRemainingSec -= dt;
+      if (_memoryNoteRemainingSec <= 0.0) {
+        _activeMemoryNote = null;
+        _memoryNoteRemainingSec = 0.0;
+      }
+      setState(() {});
+      return;
+    }
 
     _elapsedSec += dt;
     _clockSec = (_clockSec - dt).clamp(0.0, maxClockSec);
@@ -1776,7 +2403,9 @@ class _TreasureHuntV2SensorPortScreenState
   }
 
   void _onInputDown(int cell) {
-    if (_phase != _GamePhase.playing || _isPaused) return;
+    if (_phase != _GamePhase.playing || _isPaused || _activeMemoryNote != null) {
+      return;
+    }
     if (_lanePressStarts.containsKey(cell)) return;
     final dir = _MoveDir.fromCell(cell);
     if (dir == null) return;
@@ -1786,7 +2415,9 @@ class _TreasureHuntV2SensorPortScreenState
   }
 
   void _onInputUp(int cell) {
-    if (_phase != _GamePhase.playing || _isPaused) return;
+    if (_phase != _GamePhase.playing || _isPaused || _activeMemoryNote != null) {
+      return;
+    }
     final start = _lanePressStarts.remove(cell);
     if (start == null) return;
     final dir = _MoveDir.fromCell(cell) ?? _selectedDir;
@@ -1800,7 +2431,9 @@ class _TreasureHuntV2SensorPortScreenState
     required _MoveDir dir,
     required String source,
   }) {
-    if (_phase != _GamePhase.playing || _isPaused) return;
+    if (_phase != _GamePhase.playing || _isPaused || _activeMemoryNote != null) {
+      return;
+    }
     _selectedDir = dir;
     _stats.add(result);
 
@@ -1814,8 +2447,14 @@ class _TreasureHuntV2SensorPortScreenState
       return;
     }
 
-    // Half press still performs a 1-tile step, while Full press performs a
-    // strong 2-tile stride & hazard hop (never encouraging half presses).
+    // Spawn the hint amulet after 5 full presses (whether in the right direction or not)
+    if (result == PressResult.full &&
+        _stats.full >= amuletUnlockFullPresses &&
+        !_amuletSpawnedThisLevel &&
+        !_amuletCollectedThisLevel) {
+      _spawnRewardAmuletNearPlayer();
+    }
+
     final steps = result == PressResult.full ? 2 : 1;
     _movePlayerInDirection(
       dir,
@@ -1843,9 +2482,9 @@ class _TreasureHuntV2SensorPortScreenState
     _spawnBurst(wx, door.y + 0.5, const Color(0xFFFFD54F), count: 24);
 
     final nextPrompt = switch (door.stage) {
-      1 => 'Now collect 2 treats in the Middle Gardens to unlock the Crimson Moon Gate!',
-      2 => 'Find the ${_requiredKeyColor.label} Master Key to unlock the Golden Vault Gate!',
-      _ => 'The Vault is open — step up to unlock the Grand Family Treasure Chest!',
+      1 => 'Now collect the next set of memories to unlock ${_doors[1].name}!',
+      2 => 'Find the ${_requiredKeyColor.label} Key to unlock ${_doors[2].name}!',
+      _ => 'The chapter path is open — step up to unlock the Treasure Chest!',
     };
     _feedbackText =
         '${door.name} Opened! Reward: ${door.rewardName} (+${door.bonusPoints} pts, +${door.bonusSeconds.round()}s). $nextPrompt';
@@ -1861,14 +2500,13 @@ class _TreasureHuntV2SensorPortScreenState
     final step1X = _playerX + dir.dx;
     final step1Y = _playerY + dir.dy;
 
-    // Check locked door on step 1
     final door1 = _doorAt(step1X, step1Y);
     if (door1 != null && !door1.opened && !_isDoorReady(door1)) {
       _spawnPopup(step1X + 0.5, step1Y + 0.25, 'LOCKED GATE', door1.color);
       setState(() {
         _feedbackText = door1.stage <= 2
-            ? '${door1.name} is locked! Collect ${_remainingForStage(door1.stage)} more Market Treat(s) in this courtyard first.'
-            : '${door1.name} is locked! Find the ${_requiredKeyColor.label} Master Key first.';
+            ? '${door1.name} is locked! Collect ${_remainingForStage(door1.stage)} more item(s) first.'
+            : '${door1.name} is locked! Find the ${_requiredKeyColor.label} Key first.';
         _feedbackColor = door1.color;
       });
       return;
@@ -1883,13 +2521,13 @@ class _TreasureHuntV2SensorPortScreenState
       return;
     }
 
-    // Check locked chest on step 1
     final obj1 = _objectAt(step1X, step1Y);
     if (obj1 != null && obj1.type == _MapObjType.chest && !_hasMasterKey) {
-      _spawnPopup(step1X + 0.5, step1Y + 0.2, 'NEED KEY', _requiredKeyColor.color);
+      _spawnPopup(
+          step1X + 0.5, step1Y + 0.2, 'NEED KEY', _requiredKeyColor.color);
       setState(() {
         _feedbackText =
-            'Chest is locked! Collect the ${_requiredKeyColor.label} Master Key first.';
+            'Chest is locked! Collect the ${_requiredKeyColor.label} Key first.';
         _feedbackColor = _requiredKeyColor.color;
       });
       return;
@@ -1913,8 +2551,6 @@ class _TreasureHuntV2SensorPortScreenState
     final step2LockedChest =
         obj2 != null && obj2.type == _MapObjType.chest && !_hasMasterKey;
 
-    // Never penalize a strong FULL push by landing squarely on a tile-2 hazard:
-    // Fox safely pauses right in front of it so the next FULL push hops over it!
     final step2HazardBrake = isFull && obj2 != null && obj2.isHazard;
 
     final canStep2 = steps == 2 &&
@@ -1927,13 +2563,11 @@ class _TreasureHuntV2SensorPortScreenState
     bool specialEvent = false;
     bool hoppedHazard = false;
 
-    // Open Door 1/2/3 if passing through it on step 1
     if (door1 != null && !door1.opened && _isDoorReady(door1)) {
       _openCourtyardDoor(door1);
       specialEvent = true;
     }
 
-    // Intermediate tile check during a 2-tile Full Push stride
     if (actualSteps == 2 && obj1 != null) {
       if (obj1.isHazard) {
         hoppedHazard = true;
@@ -1951,7 +2585,8 @@ class _TreasureHuntV2SensorPortScreenState
         return;
       } else if (obj1.type == _MapObjType.clock ||
           obj1.type == _MapObjType.treat ||
-          obj1.type == _MapObjType.key) {
+          obj1.type == _MapObjType.key ||
+          obj1.type == _MapObjType.amulet) {
         _interactWithObject(obj1);
         specialEvent = true;
       }
@@ -1961,14 +2596,12 @@ class _TreasureHuntV2SensorPortScreenState
     _playerY += dir.dy * actualSteps;
     _startPlayerGlide(isHop: actualSteps == 2);
 
-    // Open Door if landing directly on an unlocked Door tile
     final destDoor = _doorAt(_playerX, _playerY);
     if (destDoor != null && !destDoor.opened && _isDoorReady(destDoor)) {
       _openCourtyardDoor(destDoor);
       specialEvent = true;
     }
 
-    // Destination tile object interaction
     final destObj = _objectAt(_playerX, _playerY);
     if (destObj != null) {
       if (destObj.type == _MapObjType.chest) {
@@ -1990,7 +2623,7 @@ class _TreasureHuntV2SensorPortScreenState
     if (!specialEvent) {
       if (hoppedHazard) {
         _feedbackText =
-            'Great FULL Push ${dir.label}! Fox hopped cleanly over the firecracker (+5 pts)!';
+            'Great FULL Push ${dir.label}! Kitty hopped cleanly over the firecracker (+5 pts)!';
         _feedbackColor = kFullColor;
       } else if (step2HazardBrake) {
         _feedbackText =
@@ -2032,19 +2665,37 @@ class _TreasureHuntV2SensorPortScreenState
         }
         final rem = _remainingForStage(obj.stage);
         final door = _doors[obj.stage - 1];
+        final item = obj.treatKind ?? _MemoryItem.kopi;
         if (rem == 0) {
           _spawnPopup(wx, wy, 'GATE READY!', door.color);
           _spawnBurst(wx, obj.y + 0.5, const Color(0xFFFFD54F), count: 20);
           _feedbackText =
-              'Picked up ${obj.treatKind!.name} (+8 pts)! ${door.name} is now UNLOCKED — head there for your reward!';
+              'Collected ${item.name} (+8 pts)! ${door.name} is now UNLOCKED!';
           _feedbackColor = door.color;
         } else {
-          _spawnPopup(wx, wy, '+8 TREAT!', obj.treatKind!.color);
-          _spawnBurst(wx, obj.y + 0.5, obj.treatKind!.color, count: 14);
+          _spawnPopup(wx, wy, '+8 FOUND!', item.color);
+          _spawnBurst(wx, obj.y + 0.5, item.color, count: 14);
           _feedbackText =
-              'Collected ${obj.treatKind!.name} (+8 pts)! Find $rem more treat to unlock the ${door.name}.';
+              'Collected ${item.name} (+8 pts)! Find $rem more item to unlock ${door.name}.';
           _feedbackColor = const Color(0xFF2E7D32);
         }
+        _openMemoryNote(_MemoryNoteInfo(
+          item: item,
+          stageLabel: 'Round $_level • ${item.category.label}',
+          pointsAwarded: 8,
+        ));
+        break;
+
+      case _MapObjType.amulet:
+        obj.collected = true;
+        _amuletCollectedThisLevel = true;
+        _showHintPath = true;
+        _score += 10;
+        _spawnPopup(wx, wy, 'HINT ON! +10', const Color(0xFFD4A017));
+        _spawnBurst(wx, obj.y + 0.5, const Color(0xFFFFD54F), count: 22);
+        _feedbackText =
+            'Hint Amulet collected (+10 pts)! The golden hint trail is now active to guide your way.';
+        _feedbackColor = const Color(0xFF9A6700);
         break;
 
       case _MapObjType.key:
@@ -2054,7 +2705,7 @@ class _TreasureHuntV2SensorPortScreenState
         _spawnPopup(wx, wy, '+15 KEY!', _requiredKeyColor.color);
         _spawnBurst(wx, obj.y + 0.5, _requiredKeyColor.color, count: 20);
         _feedbackText =
-            'Found the ${_requiredKeyColor.label} Master Key (+15 pts)! Head to the Golden Vault Gate!';
+            'Found the ${_requiredKeyColor.label} Key (+15 pts)! Head to ${_doors[2].name}!';
         _feedbackColor = _requiredKeyColor.color;
         break;
 
@@ -2065,7 +2716,7 @@ class _TreasureHuntV2SensorPortScreenState
         _score += 5;
         _spawnPopup(wx, wy, '+15s!', const Color(0xFF00897B));
         _spawnBurst(wx, obj.y + 0.5, const Color(0xFF00897B), count: 14);
-        _feedbackText = 'Vintage Pocket Watch collected! +15 seconds & +5 pts!';
+        _feedbackText = 'Pocket Watch collected! +15 seconds & +5 pts!';
         _feedbackColor = const Color(0xFF00897B);
         break;
 
@@ -2098,7 +2749,7 @@ class _TreasureHuntV2SensorPortScreenState
       _finishGame(
         completedAll: true,
         reason:
-            'Grand Family Treasure Chest unlocked! All $maxLevels Heritage Gardens completed (+${40 + timeBonus} pts)!',
+            'All $maxLevels Singapore Memory Lane chapters completed! Grand bonus +${40 + timeBonus} pts!',
       );
       return;
     }
@@ -2107,12 +2758,23 @@ class _TreasureHuntV2SensorPortScreenState
     _setupLevel(_level + 1);
     setState(() {
       _feedbackText =
-          'Treasure Chest Opened (+${40 + timeBonus} pts, +25s)! Welcome to Level $_level: $_levelThemeName!';
+          'Chapter Unlocked (+${40 + timeBonus} pts, +25s)! Welcome to $_levelThemeName.';
       _feedbackColor = kGreen;
     });
   }
 
   String _nextStepHint() {
+    if (!_showHintPath) {
+      if (_amuletSpawnedThisLevel && !_amuletCollectedThisLevel) {
+        return 'Hint trail is off — collect the golden Hint Amulet near your cat to turn it on!';
+      }
+      final leftForAmulet =
+          max(0, amuletUnlockFullPresses - _stats.full);
+      return leftForAmulet > 0
+          ? 'Hint trail is off ($leftForAmulet full push(es) until Hint Amulet appears).'
+          : 'Hint trail is off.';
+    }
+
     final checkDir = _effectiveSensorDir;
     final s1x = _playerX + checkDir.dx;
     final s1y = _playerY + checkDir.dy;
@@ -2130,25 +2792,24 @@ class _TreasureHuntV2SensorPortScreenState
     if (!_doors[0].opened) {
       final rem = _remainingForStage(1);
       goalText = rem > 0
-          ? 'Step 1: Collect $rem more Market Treat(s) to unlock the Jade Tea Gate.'
-          : 'Step 1 Ready: Walk through the glowing Jade Tea Gate for your Kopi Coin reward!';
+          ? 'Step 1: Collect $rem more item(s) to unlock ${_doors[0].name}.'
+          : 'Step 1 Ready: Walk through ${_doors[0].name}!';
     } else if (!_doors[1].opened) {
       final rem = _remainingForStage(2);
       goalText = rem > 0
-          ? 'Step 2: Collect $rem more Market Treat(s) to unlock the Crimson Moon Gate.'
-          : 'Step 2 Ready: Walk through the Crimson Moon Gate for your Lucky Red Packet!';
+          ? 'Step 2: Collect $rem more item(s) to unlock ${_doors[1].name}.'
+          : 'Step 2 Ready: Walk through ${_doors[1].name}!';
     } else if (!_doors[2].opened) {
       goalText = !_hasMasterKey
-          ? 'Step 3: Find the ${_requiredKeyColor.label} Master Key in the Lantern Promenade.'
-          : 'Step 3 Ready: Open the Golden Vault Gate for your Jade Keepsake!';
+          ? 'Step 3: Find the ${_requiredKeyColor.label} Key to unlock ${_doors[2].name}.'
+          : 'Step 3 Ready: Walk through ${_doors[2].name} to continue!';
     } else {
       goalText =
-          'Final Step: Walk into the Grand Family Treasure Chest to claim the grand prize!';
+          'Final Step: Walk into the Treasure Chest to complete this chapter!';
     }
 
-    final hintText = _showHintPath && _hintDir != null
-        ? ' Suggested direction: ${_hintDir!.label}.'
-        : '';
+    final hintText =
+        _hintDir != null ? ' Suggested direction: ${_hintDir!.label}.' : '';
     return '$goalText$hintText';
   }
 
@@ -2183,7 +2844,10 @@ class _TreasureHuntV2SensorPortScreenState
       }
       if (obj1.type == _MapObjType.key) return ('KEY!', _requiredKeyColor.color);
       if (obj1.type == _MapObjType.clock) return ('+15s!', kTeal);
-      if (obj1.type == _MapObjType.treat) return ('TREAT!', kFullColor);
+      if (obj1.type == _MapObjType.amulet) {
+        return ('HINT!', const Color(0xFFD4A017));
+      }
+      if (obj1.type == _MapObjType.treat) return ('FOUND!', kFullColor);
     }
 
     if (_isWalkableBase(s2x, s2y)) {
@@ -2198,7 +2862,10 @@ class _TreasureHuntV2SensorPortScreenState
         }
         if (obj2.type == _MapObjType.key) return ('KEY!', _requiredKeyColor.color);
         if (obj2.type == _MapObjType.clock) return ('+15s', kTeal);
-        if (obj2.type == _MapObjType.treat) return ('TREAT', kFullColor);
+        if (obj2.type == _MapObjType.amulet) {
+          return ('HINT', const Color(0xFFD4A017));
+        }
+        if (obj2.type == _MapObjType.treat) return ('FOUND', kFullColor);
       }
     }
 
@@ -2226,7 +2893,6 @@ class _TreasureHuntV2SensorPortScreenState
       child: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          // Lantern Clock & Level Header
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
@@ -2251,7 +2917,7 @@ class _TreasureHuntV2SensorPortScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('LEVEL $_level / $maxLevels',
+                      Text('ROUND $_level / $maxLevels',
                           style: const TextStyle(
                               fontSize: 12.5,
                               letterSpacing: 0.7,
@@ -2277,8 +2943,7 @@ class _TreasureHuntV2SensorPortScreenState
           ),
           const SizedBox(height: 10),
 
-          // Linked 4-Step Courtyard Journey Checklist
-          const Text('Your Courtyard Journey',
+          const Text('Memory Lane Steps',
               style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 14,
@@ -2357,7 +3022,7 @@ class _TreasureHuntV2SensorPortScreenState
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Step $stepNum: ${door.name}',
+                  'Door $stepNum: ${door.name}',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 12.5,
@@ -2381,11 +3046,12 @@ class _TreasureHuntV2SensorPortScreenState
             door.opened
                 ? 'Reward claimed: ${door.rewardName} (+${door.bonusPoints} pts)'
                 : (ready
-                    ? 'UNLOCKED! Walk to gate for ${door.rewardName} (+${door.bonusPoints} pts, +${door.bonusSeconds.round()}s)'
-                    : 'Collect treats below → opens for ${door.rewardName}'),
+                    ? 'UNLOCKED! Walk through for ${door.rewardName} (+${door.bonusPoints} pts, +${door.bonusSeconds.round()}s)'
+                    : 'Collect items below → unlocks ${door.name}'),
             style: TextStyle(
               fontSize: 11,
-              fontWeight: ready && !door.opened ? FontWeight.bold : FontWeight.normal,
+              fontWeight:
+                  ready && !door.opened ? FontWeight.bold : FontWeight.normal,
               color: ready && !door.opened ? door.color : Colors.black87,
             ),
           ),
@@ -2485,7 +3151,7 @@ class _TreasureHuntV2SensorPortScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Step 3: ${door.name}',
+                  'Door 3: ${door.name}',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 12.5,
@@ -2494,10 +3160,10 @@ class _TreasureHuntV2SensorPortScreenState
                 ),
                 Text(
                   door.opened
-                      ? 'Reward claimed: ${door.rewardName} (+${door.bonusPoints} pts)'
+                      ? 'Opened: ${door.rewardName} (+${door.bonusPoints} pts)'
                       : (_hasMasterKey
-                          ? 'Key Found! Open gate for ${door.rewardName} (+${door.bonusPoints} pts)'
-                          : 'Find ${_requiredKeyColor.label} Master Key to open'),
+                          ? 'Key Found! Open gate to unlock next chapter (+${door.bonusPoints} pts)'
+                          : 'Find ${_requiredKeyColor.label} Key to open'),
                   style: const TextStyle(fontSize: 11, color: Colors.black87),
                 ),
               ],
@@ -2546,7 +3212,7 @@ class _TreasureHuntV2SensorPortScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Final Goal: Grand Treasure Chest',
+                  'Chapter Chest',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 12.5,
@@ -2555,8 +3221,8 @@ class _TreasureHuntV2SensorPortScreenState
                 ),
                 Text(
                   isActive
-                      ? 'Vault is open — collect your Grand Treasure!'
-                      : 'Waiting inside Zone 9 behind the Golden Vault Gate',
+                      ? 'Open chest to advance to the next chapter!'
+                      : 'Waiting in Zone 9 past Door 3',
                   style: const TextStyle(fontSize: 11, color: Colors.black87),
                 ),
               ],
@@ -2583,8 +3249,8 @@ class _TreasureHuntV2SensorPortScreenState
         final isPlayerHere = _currentZone == zoneNum;
         final isChestZone = zoneNum == 9;
         final hasKey = !_hasMasterKey &&
-            _objects.any(
-                (o) => !o.collected && o.zone == zoneNum && o.type == _MapObjType.key);
+            _objects.any((o) =>
+                !o.collected && o.zone == zoneNum && o.type == _MapObjType.key);
         final treatsInZone = _objects
             .where((o) =>
                 !o.collected && o.zone == zoneNum && o.type == _MapObjType.treat)
@@ -2663,47 +3329,54 @@ class _TreasureHuntV2SensorPortScreenState
           ),
           const SizedBox(height: 8),
           Expanded(
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: const Color(0xFF2B4B2F),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFF5D2A18), width: 4),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Colors.black26,
-                    blurRadius: 12,
-                    offset: Offset(0, 4),
+            child: Stack(
+              children: [
+                Container(
+                  width: double.infinity,
+                  height: double.infinity,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2B4B2F),
+                    borderRadius: BorderRadius.circular(18),
+                    border:
+                        Border.all(color: const Color(0xFF5D2A18), width: 4),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Colors.black26,
+                        blurRadius: 12,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: CustomPaint(
-                painter: _HeritageParkPainter(
-                  grid: _grid,
-                  doors: _doors,
-                  isDoorReady: _isDoorReady,
-                  objects: _objects,
-                  isWalkable: _isWalkable,
-                  playerX: _playerX,
-                  playerY: _playerY,
-                  playerVisualX: _playerVisualX,
-                  playerVisualY: _playerVisualY,
-                  playerHopHeight: _playerHopHeight,
-                  cameraX: _cameraX,
-                  cameraY: _cameraY,
-                  followCamera: _followCamera,
-                  selectedDir: activeDir,
-                  hasMasterKey: _hasMasterKey,
-                  requiredKeyColor: _requiredKeyColor,
-                  solutionPath: _solutionPath,
-                  showHintPath: _showHintPath,
-                  animTime: _elapsedSec,
-                  popups: _popups,
-                  particles: _particles,
-                  currentZone: _currentZone,
+                  clipBehavior: Clip.antiAlias,
+                  child: CustomPaint(
+                    painter: _HeritageParkPainter(
+                      grid: _grid,
+                      doors: _doors,
+                      isDoorReady: _isDoorReady,
+                      objects: _objects,
+                      isWalkable: _isWalkable,
+                      playerX: _playerX,
+                      playerY: _playerY,
+                      playerVisualX: _playerVisualX,
+                      playerVisualY: _playerVisualY,
+                      playerHopHeight: _playerHopHeight,
+                      cameraX: _cameraX,
+                      cameraY: _cameraY,
+                      followCamera: _followCamera,
+                      selectedDir: activeDir,
+                      hasMasterKey: _hasMasterKey,
+                      requiredKeyColor: _requiredKeyColor,
+                      solutionPath: _solutionPath,
+                      showHintPath: _showHintPath,
+                      animTime: _elapsedSec,
+                      popups: _popups,
+                      particles: _particles,
+                      currentZone: _currentZone,
+                    ),
+                  ),
                 ),
-              ),
+                _buildMemoryNoteOverlay(),
+              ],
             ),
           ),
         ],
@@ -2790,12 +3463,27 @@ class _TreasureHuntV2SensorPortScreenState
                     onSelected: (v) => setState(() => _autoAimSensor = v),
                   ),
                   FilterChip(
-                    label: const Text('Hint Trail',
-                        style: TextStyle(fontSize: 12)),
+                    avatar: Icon(
+                      _showHintPath
+                          ? Icons.auto_awesome_rounded
+                          : Icons.lock_outline_rounded,
+                      size: 14,
+                      color: const Color(0xFF8D5524),
+                    ),
+                    label: Text(
+                      _showHintPath
+                          ? 'Hint Trail (Active)'
+                          : 'Hint Trail (Amulet @ $amuletUnlockFullPresses Full)',
+                      style: const TextStyle(fontSize: 12),
+                    ),
                     selected: _showHintPath,
-                    selectedColor: const Color(0xFFE8F5E9),
+                    selectedColor: const Color(0xFFFFE082),
                     visualDensity: VisualDensity.compact,
-                    onSelected: (v) => setState(() => _showHintPath = v),
+                    onSelected: (v) {
+                      if (_amuletCollectedThisLevel || v) {
+                        setState(() => _showHintPath = v);
+                      }
+                    },
                   ),
                 ],
               ),
@@ -2849,7 +3537,6 @@ class _TreasureHuntV2SensorPortScreenState
     final (badgeText, badgeColor) = _directionBadge(dir);
     final isBlocked = badgeText == 'Blocked' || badgeText == 'Locked';
 
-    // Always motivate holding to FULL (green) — never advertise stopping at half
     final Color barColor = isHolding
         ? (reachedFull ? kFullColor : Colors.amber.shade700)
         : (isSensorTarget
@@ -2973,7 +3660,6 @@ class _TreasureHuntV2SensorPortScreenState
                 ],
               ],
             ),
-            // Hold-Depth Meter emphasizing only the FULL target line (90%)
             SizedBox(
               height: 11,
               child: LayoutBuilder(
@@ -3047,8 +3733,8 @@ class _TreasureHuntV2SensorPortScreenState
                       children: [
                         Text(
                           _wonAllLevels
-                              ? 'All Heritage Treasure Chests Unlocked!'
-                              : 'Garden Walk Complete',
+                              ? 'Singapore Memory Lane Complete!'
+                              : 'Memory Walk Complete',
                           style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
@@ -3079,7 +3765,7 @@ class _TreasureHuntV2SensorPortScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Garden Walk Summary',
+                    const Text('Memory Walk Summary',
                         style: TextStyle(
                             fontSize: 17, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 10),
@@ -3088,12 +3774,12 @@ class _TreasureHuntV2SensorPortScreenState
                       runSpacing: 10,
                       children: [
                         _statPill('Score', '$_score pts', Colors.amber.shade800),
-                        _statPill('Chests Opened', '$_chestsOpened / $maxLevels',
+                        _statPill('Chapters Done', '$_chestsOpened / $maxLevels',
                             const Color(0xFF6D4C41)),
                         _statPill('Doors Opened', '$_doorsOpened',
                             const Color(0xFF2E7D32)),
-                        _statPill('Market Treats', '$_treatsCollected',
-                            kFullColor),
+                        _statPill(
+                            'Memories Found', '$_treatsCollected', kFullColor),
                         _statPill('Crackers Hopped', '$_hazardsHopped',
                             Colors.deepOrange),
                         _statPill('Watches (+15s)', '$_clocksCollected', kTeal),
@@ -3229,7 +3915,6 @@ class _TreasureHuntV2SensorPortScreenState
     );
   }
 
-
   void _finishGame({required bool completedAll, required String reason}) {
     _ticker.stop();
     _wonAllLevels = completedAll;
@@ -3257,9 +3942,9 @@ class _TreasureHuntV2SensorPortScreenState
       _sessionSaved = true;
       TrainingHistoryService.instance.addSession(TrainingSession(
         id: 'thv2-port-${DateTime.now().millisecondsSinceEpoch}',
-        activity: 'Heritage Garden Treasure Walk (USB Serial Port)',
+        activity: 'Singapore Memory Lane Walk (USB Serial Port)',
         date: DateTime.now(),
-        difficulty: '${_mrcLevel.label} • Lv $_level',
+        difficulty: '${_mrcLevel.label} • Round $_level',
         durationSeconds: max(1, _elapsedSec.round()),
         correctAttempts: goodEvents,
         incorrectAttempts: _hazardsHit + _stats.none,
@@ -3268,7 +3953,7 @@ class _TreasureHuntV2SensorPortScreenState
         noPresses: _stats.none,
         completed: completedAll,
         notes:
-            'USB Serial 4-Tile • Score $_score • Doors $_doorsOpened • Chests $_chestsOpened • Treats $_treatsCollected • Hopped $_hazardsHopped • Next: ${_lastMlResult!.recommendedMrcLevel.label}',
+            'USB Serial 4-Tile • Score $_score • Doors $_doorsOpened • Chapters $_chestsOpened • Memories $_treatsCollected • Hopped $_hazardsHopped • Next: ${_lastMlResult!.recommendedMrcLevel.label}',
       ));
     }
 
@@ -3290,7 +3975,7 @@ class _TreasureHuntV2SensorPortScreenState
         backgroundColor: const Color(0xFF5D2A18),
         foregroundColor: const Color(0xFFFFF3D1),
         title: const Text(
-          'Heritage Garden Treasure Walk (Sensor Port)',
+          'Singapore Memory Lane Walk (Sensor Port)',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
@@ -3405,7 +4090,7 @@ class _TreasureHuntV2SensorPortScreenState
                     children: [
                       const Expanded(
                         child: Text(
-                          'Heritage Garden Treasure Walk (USB Port)',
+                          'Singapore Memory Lane Walk',
                           style: TextStyle(
                               fontSize: 23,
                               fontWeight: FontWeight.bold,
@@ -3413,12 +4098,12 @@ class _TreasureHuntV2SensorPortScreenState
                         ),
                       ),
                       SizedBox(
-                        width: 48,
-                        height: 48,
+                        width: 54,
+                        height: 54,
                         child: CustomPaint(
-                          painter: _MiniObjectPainter(
-                            type: _MapObjType.chest,
-                            keyColor: _KeyColor.gold,
+                          painter: _MiniCharacterPainter(
+                            facing: _MoveDir.right,
+                            animTime: 0.3,
                           ),
                         ),
                       ),
@@ -3426,10 +4111,10 @@ class _TreasureHuntV2SensorPortScreenState
                   ),
                   const SizedBox(height: 10),
                   const Text(
-                    'Stroll through 3 peaceful heritage gardens using the USB sensor tiles or keyboard:\n'
-                    '• Linked Goals: Collect each courtyard\'s Market Treats to unlock 3 Heritage Doors — each door awards bonus points & extra time!\n'
-                    '• Strong FULL Push: Hold firmly to the green FULL bar for a 2-tile stride and clean hops over firecrackers.\n'
-                    '• Clear Guide: An illustrated How-to-Play popup will appear right when you start.',
+                    'Stroll down memory lane with a chubby cat across 3 Singapore rounds:\n'
+                    '• Round 1: Market treats & cultural holidays (CNY, Deepavali, Hari Raya, Mid-Autumn) + next-chapter gate.\n'
+                    '• Round 2: Singapore flora & fauna (orchids, frangipani, otters, hornbills, crocodiles & more).\n'
+                    '• Round 3: Singapore landmarks (Kampong Glam, Gardens by the Bay, Flyer, Cable Car & Nature Reserves).',
                     style: TextStyle(
                         color: Colors.white, fontSize: 14, height: 1.45),
                   ),
@@ -3482,7 +4167,7 @@ class _TreasureHuntV2SensorPortScreenState
                     borderRadius: BorderRadius.circular(18)),
               ),
               icon: const Icon(Icons.play_arrow_rounded, size: 30),
-              label: const Text('Start Heritage Treasure Walk (Port)',
+              label: const Text('Start Memory Lane Walk',
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             ),
           ],
@@ -3528,10 +4213,75 @@ class _TreasureHuntV2SensorPortScreenState
   }
 }
 
-
 // ===========================================================================
 // Shared Illustrated Graphics Helpers (Map + Sidebar + Guide 1:1 Match)
 // ===========================================================================
+void _drawRewardAmulet(
+  Canvas canvas,
+  Rect rect, {
+  double animTime = 0.0,
+}) {
+  final cx = rect.center.dx;
+  final cy = rect.center.dy + rect.height * 0.04;
+  final s = rect.width;
+
+  final pulse = 0.44 + 0.06 * sin(animTime * 5.5);
+  canvas.drawCircle(
+    rect.center,
+    s * pulse,
+    Paint()
+      ..shader = RadialGradient(
+        colors: [
+          const Color(0xFFFFD54F).withValues(alpha: 0.72),
+          const Color(0xFFFFD54F).withValues(alpha: 0.0),
+        ],
+      ).createShader(Rect.fromCircle(center: rect.center, radius: s * pulse)),
+  );
+
+  // Red silk cord loop at top
+  canvas.drawArc(
+    Rect.fromCenter(
+      center: Offset(cx, cy - s * 0.24),
+      width: s * 0.24,
+      height: s * 0.22,
+    ),
+    pi,
+    pi,
+    false,
+    Paint()
+      ..color = const Color(0xFFD32F2F)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = max(1.6, s * 0.055)
+      ..strokeCap = StrokeCap.round,
+  );
+
+  // Golden medallion charm
+  final r = s * 0.25;
+  canvas.drawCircle(
+    Offset(cx, cy + s * 0.04),
+    r,
+    Paint()
+      ..shader = const RadialGradient(
+        colors: [Color(0xFFFFF176), Color(0xFFD4920B)],
+      ).createShader(Rect.fromCircle(center: Offset(cx, cy + s * 0.04), radius: r)),
+  );
+  canvas.drawCircle(
+    Offset(cx, cy + s * 0.04),
+    r,
+    Paint()
+      ..color = const Color(0xFF7B1616)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = max(1.3, s * 0.045),
+  );
+
+  // Inner star/sparkle emblem
+  canvas.drawCircle(
+    Offset(cx, cy + s * 0.04),
+    r * 0.36,
+    Paint()..color = const Color(0xFFD32F2F),
+  );
+}
+
 void _drawHeritageDoor(
   Canvas canvas,
   Rect rect,
@@ -3546,12 +4296,11 @@ void _drawHeritageDoor(
   final h = rect.height * 0.84;
 
   if (opened) {
-    // Open stone archway pillars on the edges so player strides cleanly through
     final pillar = Paint()..color = gateColor.withValues(alpha: 0.85);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTWH(rect.left + rect.width * 0.04, rect.top + rect.height * 0.08,
-            rect.width * 0.14, rect.height * 0.84),
+        Rect.fromLTWH(rect.left + rect.width * 0.04,
+            rect.top + rect.height * 0.08, rect.width * 0.14, rect.height * 0.84),
         Radius.circular(rect.width * 0.05),
       ),
       pillar,
@@ -3583,9 +4332,9 @@ void _drawHeritageDoor(
     );
   }
 
-  // Ornate wooden double-leaf courtyard gate
   final doorRect = RRect.fromRectAndCorners(
-    Rect.fromCenter(center: Offset(cx, cy + h * 0.04), width: w, height: h * 0.84),
+    Rect.fromCenter(
+        center: Offset(cx, cy + h * 0.04), width: w, height: h * 0.84),
     topLeft: Radius.circular(w * 0.36),
     topRight: Radius.circular(w * 0.36),
     bottomLeft: Radius.circular(w * 0.06),
@@ -3611,7 +4360,6 @@ void _drawHeritageDoor(
       ..strokeWidth = max(1.4, w * 0.06),
   );
 
-  // Center double-door seam & brass knockers
   canvas.drawLine(
     Offset(cx, doorRect.top + h * 0.08),
     Offset(cx, doorRect.bottom),
@@ -3620,10 +4368,11 @@ void _drawHeritageDoor(
       ..strokeWidth = max(1.0, w * 0.03),
   );
   final knockerPaint = Paint()..color = const Color(0xFFFFD54F);
-  canvas.drawCircle(Offset(cx - w * 0.16, cy + h * 0.06), w * 0.075, knockerPaint);
-  canvas.drawCircle(Offset(cx + w * 0.16, cy + h * 0.06), w * 0.075, knockerPaint);
+  canvas.drawCircle(
+      Offset(cx - w * 0.16, cy + h * 0.06), w * 0.075, knockerPaint);
+  canvas.drawCircle(
+      Offset(cx + w * 0.16, cy + h * 0.06), w * 0.075, knockerPaint);
 
-  // Top status medallion (gold open-star if ready, padlock dot if locked)
   final badgeCenter = Offset(cx, cy - h * 0.20);
   canvas.drawCircle(
     badgeCenter,
@@ -3729,8 +4478,8 @@ void _drawTreasureChest(
       ..style = PaintingStyle.stroke
       ..strokeWidth = max(1.2, w * 0.05),
   );
-  canvas.drawCircle(
-      Offset(cx, cy + h * 0.02), lockRadius * 0.28, Paint()..color = Colors.white);
+  canvas.drawCircle(Offset(cx, cy + h * 0.02), lockRadius * 0.28,
+      Paint()..color = Colors.white);
   canvas.drawRect(
     Rect.fromCenter(
         center: Offset(cx, cy + h * 0.09),
@@ -3766,8 +4515,8 @@ void _drawColoredKey(
     );
   }
 
-  canvas.drawCircle(
-      rect.center, s * 0.39, Paint()..color = keyColor.tint.withValues(alpha: 0.8));
+  canvas.drawCircle(rect.center, s * 0.39,
+      Paint()..color = keyColor.tint.withValues(alpha: 0.8));
 
   final keyPaint = Paint()..color = keyColor.color;
   final strokePaint = Paint()
@@ -3824,10 +4573,12 @@ void _drawFirecracker(Canvas canvas, Rect rect, {double pulse = 0.0}) {
 
   final gold = Paint()..color = const Color(0xFFFFD54F);
   canvas.drawRect(
-      Rect.fromCenter(center: Offset(0, -h * 0.26), width: w * 1.04, height: h * 0.12),
+      Rect.fromCenter(
+          center: Offset(0, -h * 0.26), width: w * 1.04, height: h * 0.12),
       gold);
   canvas.drawRect(
-      Rect.fromCenter(center: Offset(0, h * 0.26), width: w * 1.04, height: h * 0.12),
+      Rect.fromCenter(
+          center: Offset(0, h * 0.26), width: w * 1.04, height: h * 0.12),
       gold);
 
   canvas.drawLine(
@@ -3838,7 +4589,8 @@ void _drawFirecracker(Canvas canvas, Rect rect, {double pulse = 0.0}) {
       ..strokeWidth = max(1.4, w * 0.14),
   );
   final sparkR = w * (0.34 + 0.09 * cos(pulse * 12));
-  canvas.drawCircle(Offset(w * 0.38, -h * 0.80), sparkR, Paint()..color = Colors.orange);
+  canvas.drawCircle(
+      Offset(w * 0.38, -h * 0.80), sparkR, Paint()..color = Colors.orange);
   canvas.drawCircle(Offset(w * 0.38, -h * 0.80), sparkR * 0.55,
       Paint()..color = Colors.yellowAccent);
   canvas.restore();
@@ -3849,7 +4601,6 @@ void _drawPocketWatch(Canvas canvas, Rect rect) {
   final cy = rect.center.dy + rect.height * 0.05;
   final r = rect.width * 0.31;
 
-  // Vintage gold crown loop on top
   canvas.drawCircle(
     Offset(cx, cy - r * 1.08),
     r * 0.26,
@@ -3858,7 +4609,8 @@ void _drawPocketWatch(Canvas canvas, Rect rect) {
       ..style = PaintingStyle.stroke
       ..strokeWidth = max(1.5, r * 0.15),
   );
-  canvas.drawCircle(Offset(cx, cy), r, Paint()..color = const Color(0xFF00897B));
+  canvas.drawCircle(
+      Offset(cx, cy), r, Paint()..color = const Color(0xFF00897B));
   canvas.drawCircle(
     Offset(cx, cy),
     r,
@@ -3867,14 +4619,16 @@ void _drawPocketWatch(Canvas canvas, Rect rect) {
       ..style = PaintingStyle.stroke
       ..strokeWidth = max(1.5, r * 0.12),
   );
-  canvas.drawCircle(Offset(cx, cy), r * 0.76, Paint()..color = const Color(0xFFFFFBF2));
+  canvas.drawCircle(
+      Offset(cx, cy), r * 0.76, Paint()..color = const Color(0xFFFFFBF2));
 
   final handPaint = Paint()
     ..color = const Color(0xFF263238)
     ..strokeWidth = max(1.4, r * 0.14)
     ..strokeCap = StrokeCap.round;
   canvas.drawLine(Offset(cx, cy), Offset(cx, cy - r * 0.48), handPaint);
-  canvas.drawLine(Offset(cx, cy), Offset(cx + r * 0.38, cy + r * 0.12), handPaint);
+  canvas.drawLine(
+      Offset(cx, cy), Offset(cx + r * 0.38, cy + r * 0.12), handPaint);
 
   if (rect.width >= 26) {
     final tp = TextPainter(
@@ -3892,193 +4646,93 @@ void _drawPocketWatch(Canvas canvas, Rect rect) {
   }
 }
 
-void _drawMarketTreat(Canvas canvas, Rect rect, _TreatKind kind) {
+void _drawMemoryItem(Canvas canvas, Rect rect, _MemoryItem kind) {
   final cx = rect.center.dx;
   final cy = rect.center.dy;
   final s = rect.width;
 
-  // Crisp cream badge so heritage treats stand out cleanly
-  canvas.drawCircle(
-      rect.center, s * 0.42, Paint()..color = Colors.white.withValues(alpha: 0.92));
+  canvas.drawCircle(rect.center, s * 0.42,
+      Paint()..color = Colors.white.withValues(alpha: 0.94));
   canvas.drawCircle(
     rect.center,
     s * 0.42,
     Paint()
-      ..color = kind.color.withValues(alpha: 0.45)
+      ..color = kind.color.withValues(alpha: 0.50)
       ..style = PaintingStyle.stroke
       ..strokeWidth = max(1.1, s * 0.035),
   );
 
-  switch (kind) {
-    case _TreatKind.kopi:
-      // Traditional ceramic kopi cup + saucer + steam
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset(cx, cy + s * 0.22), width: s * 0.56, height: s * 0.16),
-        Paint()..color = const Color(0xFF2E7D32),
-      );
-      final cup = RRect.fromRectAndCorners(
-        Rect.fromCenter(center: Offset(cx - s * 0.03, cy + s * 0.05), width: s * 0.38, height: s * 0.30),
-        bottomLeft: Radius.circular(s * 0.12),
-        bottomRight: Radius.circular(s * 0.12),
-      );
-      canvas.drawRRect(cup, Paint()..color = const Color(0xFFFFF8E1));
-      canvas.drawRRect(
-        cup,
-        Paint()
-          ..color = const Color(0xFF2E7D32)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = max(1.2, s * 0.045),
-      );
-      // Coffee top + handle
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset(cx - s * 0.03, cy - s * 0.08), width: s * 0.32, height: s * 0.09),
-        Paint()..color = const Color(0xFF4E342E),
-      );
+  switch (kind.category) {
+    case _MemoryCategory.marketTreat:
+      // Warm ceramic treat & citrus emblem
       canvas.drawCircle(
-        Offset(cx + s * 0.19, cy + s * 0.05),
-        s * 0.08,
-        Paint()
-          ..color = const Color(0xFF2E7D32)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = max(1.2, s * 0.04),
-      );
+          Offset(cx, cy + s * 0.04), s * 0.24, Paint()..color = kind.color);
+      canvas.drawCircle(
+          Offset(cx, cy + s * 0.04),
+          s * 0.14,
+          Paint()..color = const Color(0xFFFFF8E1));
+      canvas.drawCircle(
+          Offset(cx, cy + s * 0.04), s * 0.07, Paint()..color = kind.color);
       break;
 
-    case _TreatKind.kayaToast:
-      final toast = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(cx, cy + s * 0.03), width: s * 0.50, height: s * 0.44),
-        Radius.circular(s * 0.08),
+    case _MemoryCategory.culturalHoliday:
+      // Festive lantern / red-and-gold celebration emblem
+      final lantern = RRect.fromRectAndRadius(
+        Rect.fromCenter(
+            center: Offset(cx, cy + s * 0.02),
+            width: s * 0.42,
+            height: s * 0.46),
+        Radius.circular(s * 0.18),
       );
-      canvas.drawRRect(toast, Paint()..color = const Color(0xFFD7A86E));
-      canvas.drawRRect(
-        toast,
-        Paint()
-          ..color = const Color(0xFF7F4F24)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = max(1.4, s * 0.05),
-      );
-      // Pandan kaya spread + butter pat
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(cx, cy + s * 0.03), width: s * 0.36, height: s * 0.30),
-          Radius.circular(s * 0.05),
-        ),
-        Paint()..color = const Color(0xFF8BC34A),
-      );
+      canvas.drawRRect(lantern, Paint()..color = kind.color);
       canvas.drawRect(
-        Rect.fromCenter(center: Offset(cx, cy + s * 0.03), width: s * 0.16, height: s * 0.12),
-        Paint()..color = const Color(0xFFFFF176),
+        Rect.fromCenter(
+            center: Offset(cx, cy - s * 0.22),
+            width: s * 0.24,
+            height: s * 0.08),
+        Paint()..color = const Color(0xFFFFD54F),
       );
-      break;
-
-    case _TreatKind.mandarin:
-      canvas.drawCircle(
-          Offset(cx, cy + s * 0.05), s * 0.27, Paint()..color = const Color(0xFFFF8F00));
-      canvas.drawCircle(
-          Offset(cx - s * 0.08, cy - s * 0.03), s * 0.07, Paint()..color = Colors.white.withValues(alpha: 0.45));
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset(cx + s * 0.10, cy - s * 0.23), width: s * 0.20, height: s * 0.11),
-        Paint()..color = const Color(0xFF2E7D32),
-      );
-      break;
-
-    case _TreatKind.teaPot:
-      canvas.drawCircle(
-          Offset(cx, cy + s * 0.06), s * 0.24, Paint()..color = const Color(0xFFD4A017));
-      canvas.drawCircle(
-          Offset(cx, cy - s * 0.19), s * 0.07, Paint()..color = const Color(0xFF8D5524));
-      // Spout & handle
       canvas.drawLine(
-        Offset(cx - s * 0.20, cy + s * 0.04),
-        Offset(cx - s * 0.34, cy - s * 0.08),
+        Offset(cx, cy + s * 0.25),
+        Offset(cx, cy + s * 0.36),
         Paint()
-          ..color = const Color(0xFFD4A017)
-          ..strokeWidth = max(2.0, s * 0.08)
-          ..strokeCap = StrokeCap.round,
-      );
-      canvas.drawCircle(
-        Offset(cx + s * 0.24, cy + s * 0.05),
-        s * 0.09,
-        Paint()
-          ..color = const Color(0xFF8D5524)
-          ..style = PaintingStyle.stroke
+          ..color = const Color(0xFFFFD54F)
           ..strokeWidth = max(1.4, s * 0.045),
       );
       break;
 
-    case _TreatKind.pau:
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset(cx, cy + s * 0.05), width: s * 0.56, height: s * 0.42),
-        Paint()..color = const Color(0xFFFFF8E7),
-      );
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset(cx, cy + s * 0.05), width: s * 0.56, height: s * 0.42),
-        Paint()
-          ..color = const Color(0xFFD7CCC8)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = max(1.2, s * 0.04),
-      );
-      // Iconic auspicious red dot on top of steamed pau
+    case _MemoryCategory.floraAndFauna:
+      // Blossom petals around a bright center
+      for (int i = 0; i < 5; i++) {
+        final a = i * 2 * pi / 5 - pi / 2;
+        canvas.drawCircle(
+          Offset(cx + cos(a) * s * 0.15, cy + sin(a) * s * 0.15),
+          s * 0.12,
+          Paint()..color = kind.color.withValues(alpha: 0.85),
+        );
+      }
       canvas.drawCircle(
-          Offset(cx, cy - s * 0.05), s * 0.075, Paint()..color = const Color(0xFFD32F2F));
+          Offset(cx, cy), s * 0.10, Paint()..color = const Color(0xFFFFD54F));
       break;
 
-    case _TreatKind.mooncake:
+    case _MemoryCategory.landmark:
+      // Archway / skyline tower icon
+      final arch = RRect.fromRectAndCorners(
+        Rect.fromCenter(
+            center: Offset(cx, cy + s * 0.04),
+            width: s * 0.44,
+            height: s * 0.46),
+        topLeft: Radius.circular(s * 0.22),
+        topRight: Radius.circular(s * 0.22),
+      );
+      canvas.drawRRect(arch, Paint()..color = kind.color);
       canvas.drawCircle(
-          Offset(cx, cy), s * 0.28, Paint()..color = const Color(0xFFC68232));
-      canvas.drawCircle(
-        Offset(cx, cy),
-        s * 0.28,
-        Paint()
-          ..color = const Color(0xFF6D3B16)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = max(1.3, s * 0.045),
-      );
-      canvas.drawCircle(
-        Offset(cx, cy),
-        s * 0.16,
-        Paint()
-          ..color = const Color(0xFFFFE082)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = max(1.1, s * 0.035),
-      );
-      break;
-
-    case _TreatKind.apple:
-      canvas.drawCircle(
-          Offset(cx, cy + s * 0.05), s * 0.27, Paint()..color = const Color(0xFFD32F2F));
-      canvas.drawLine(
-        Offset(cx, cy - s * 0.20),
-        Offset(cx + s * 0.03, cy - s * 0.34),
-        Paint()
-          ..color = const Color(0xFF5D4037)
-          ..strokeWidth = max(1.4, s * 0.06),
-      );
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset(cx + s * 0.12, cy - s * 0.26), width: s * 0.18, height: s * 0.10),
-        Paint()..color = const Color(0xFF43A047),
-      );
-      break;
-
-    case _TreatKind.honey:
-      final jar = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(cx, cy + s * 0.06), width: s * 0.44, height: s * 0.46),
-        Radius.circular(s * 0.14),
-      );
-      canvas.drawRRect(jar, Paint()..color = const Color(0xFFFFB300));
-      canvas.drawRect(
-        Rect.fromCenter(center: Offset(cx, cy - s * 0.20), width: s * 0.34, height: s * 0.12),
-        Paint()..color = const Color(0xFF6D4C41),
-      );
-      canvas.drawRect(
-        Rect.fromCenter(center: Offset(cx, cy + s * 0.08), width: s * 0.36, height: s * 0.14),
-        Paint()..color = Colors.white,
-      );
+          Offset(cx, cy - s * 0.04), s * 0.08, Paint()..color = const Color(0xFFFFE082));
       break;
   }
 }
 
-void _drawFoxExplorer(
+void _drawChubbyCatExplorer(
   Canvas canvas,
   Rect rect, {
   required _MoveDir facing,
@@ -4091,12 +4745,13 @@ void _drawFoxExplorer(
   final cy = rect.center.dy;
   final s = rect.width;
 
+  // Ground shadow
   final shadowScale = (1.0 - hopHeight * 0.65).clamp(0.45, 1.0);
   canvas.drawOval(
     Rect.fromCenter(
-      center: Offset(cx, cy + s * 0.36),
-      width: s * 0.66 * shadowScale,
-      height: s * 0.22 * shadowScale,
+      center: Offset(cx, cy + s * 0.38),
+      width: s * 0.74 * shadowScale,
+      height: s * 0.24 * shadowScale,
     ),
     Paint()..color = Colors.black.withValues(alpha: 0.30),
   );
@@ -4106,91 +4761,202 @@ void _drawFoxExplorer(
   final outline = Paint()
     ..color = const Color(0xFF4E2A1E)
     ..style = PaintingStyle.stroke
-    ..strokeWidth = max(1.1, s * 0.032);
+    ..strokeWidth = max(1.2, s * 0.036);
 
-  final wag = sin(animTime * 6.0) * s * 0.03;
-  final tailOffset = Offset(-facing.dx * s * 0.26, s * 0.14 + wag);
+  // Curled chubby tail
+  final wag = sin(animTime * 5.0) * s * 0.04;
+  final tailBase = Offset(cx - facing.dx * s * 0.30, bodyCy + s * 0.18);
+  final tailTip =
+      Offset(cx - facing.dx * s * 0.46, bodyCy - s * 0.04 + wag);
+  canvas.drawLine(
+    tailBase,
+    tailTip,
+    Paint()
+      ..color = const Color(0xFFF5A65B)
+      ..strokeWidth = max(3.0, s * 0.11)
+      ..strokeCap = StrokeCap.round,
+  );
+  canvas.drawCircle(tailTip, s * 0.065, Paint()..color = const Color(0xFFFFF8EE));
+
+  // Round plump body
+  final bodyRect = Rect.fromCenter(
+    center: Offset(cx, bodyCy + s * 0.18),
+    width: s * 0.66,
+    height: s * 0.46,
+  );
+  canvas.drawOval(
+    bodyRect,
+    Paint()
+      ..shader = const RadialGradient(
+        center: Alignment(-0.2, -0.3),
+        colors: [Color(0xFFFFF3DF), Color(0xFFF5B26B)],
+      ).createShader(bodyRect),
+  );
+  canvas.drawOval(bodyRect, outline);
+
+  // Little chubby front paws
   canvas.drawOval(
     Rect.fromCenter(
-      center: Offset(cx + tailOffset.dx, bodyCy + tailOffset.dy),
-      width: s * 0.36,
-      height: s * 0.22,
-    ),
-    Paint()..color = const Color(0xFFEF6C00),
+        center: Offset(cx - s * 0.14, bodyCy + s * 0.34),
+        width: s * 0.17,
+        height: s * 0.12),
+    Paint()..color = const Color(0xFFFFF8EE),
   );
-  canvas.drawCircle(
-    Offset(cx + tailOffset.dx * 1.35, bodyCy + tailOffset.dy),
-    s * 0.09,
-    Paint()..color = Colors.white,
+  canvas.drawOval(
+    Rect.fromCenter(
+        center: Offset(cx + s * 0.14, bodyCy + s * 0.34),
+        width: s * 0.17,
+        height: s * 0.12),
+    Paint()..color = const Color(0xFFFFF8EE),
   );
 
-  final earPaint = Paint()..color = const Color(0xFFE65100);
-  final innerEar = Paint()..color = const Color(0xFF3E2723);
+  // Rounded cat ears
+  final earPaint = Paint()..color = const Color(0xFFF29F4B);
+  final innerEar = Paint()..color = const Color(0xFFF48FB1);
 
   final leftEar = Path()
-    ..moveTo(cx - s * 0.26, bodyCy - s * 0.06)
-    ..lineTo(cx - s * 0.35, bodyCy - s * 0.44)
-    ..lineTo(cx - s * 0.06, bodyCy - s * 0.22)
+    ..moveTo(cx - s * 0.28, bodyCy - s * 0.10)
+    ..lineTo(cx - s * 0.32, bodyCy - s * 0.38)
+    ..lineTo(cx - s * 0.08, bodyCy - s * 0.22)
     ..close();
   final rightEar = Path()
-    ..moveTo(cx + s * 0.26, bodyCy - s * 0.06)
-    ..lineTo(cx + s * 0.35, bodyCy - s * 0.44)
-    ..lineTo(cx + s * 0.06, bodyCy - s * 0.22)
+    ..moveTo(cx + s * 0.28, bodyCy - s * 0.10)
+    ..lineTo(cx + s * 0.32, bodyCy - s * 0.38)
+    ..lineTo(cx + s * 0.08, bodyCy - s * 0.22)
     ..close();
   canvas.drawPath(leftEar, earPaint);
   canvas.drawPath(leftEar, outline);
   canvas.drawPath(rightEar, earPaint);
   canvas.drawPath(rightEar, outline);
-  canvas.drawCircle(Offset(cx - s * 0.24, bodyCy - s * 0.26), s * 0.055, innerEar);
-  canvas.drawCircle(Offset(cx + s * 0.24, bodyCy - s * 0.26), s * 0.055, innerEar);
-
-  final headRect =
-      Rect.fromCircle(center: Offset(cx, bodyCy + s * 0.02), radius: s * 0.33);
   canvas.drawCircle(
-    Offset(cx, bodyCy + s * 0.02),
-    s * 0.33,
+      Offset(cx - s * 0.23, bodyCy - s * 0.24), s * 0.055, innerEar);
+  canvas.drawCircle(
+      Offset(cx + s * 0.23, bodyCy - s * 0.24), s * 0.055, innerEar);
+
+  // Wide chubby cat head
+  final headRect = Rect.fromCenter(
+    center: Offset(cx, bodyCy - s * 0.05),
+    width: s * 0.72,
+    height: s * 0.56,
+  );
+  canvas.drawOval(
+    headRect,
     Paint()
       ..shader = const RadialGradient(
-        center: Alignment(-0.3, -0.35),
-        colors: [Color(0xFFFFA726), Color(0xFFE65100)],
+        center: Alignment(-0.25, -0.35),
+        colors: [Color(0xFFFFF6E5), Color(0xFFF5B26B)],
       ).createShader(headRect),
   );
-  canvas.drawCircle(Offset(cx, bodyCy + s * 0.02), s * 0.33, outline);
+  canvas.drawOval(headRect, outline);
 
-  final cheekPath = Path()
-    ..moveTo(cx - s * 0.30, bodyCy + s * 0.06)
-    ..quadraticBezierTo(cx, bodyCy + s * 0.39, cx + s * 0.30, bodyCy + s * 0.06)
-    ..quadraticBezierTo(cx, bodyCy + s * 0.14, cx - s * 0.30, bodyCy + s * 0.06)
-    ..close();
-  canvas.drawPath(cheekPath, Paint()..color = Colors.white);
+  // Soft tabby forehead stripes
+  final stripePaint = Paint()
+    ..color = const Color(0xFFD97E2A).withValues(alpha: 0.55)
+    ..strokeWidth = max(1.1, s * 0.032)
+    ..strokeCap = StrokeCap.round;
+  canvas.drawLine(Offset(cx, bodyCy - s * 0.31),
+      Offset(cx, bodyCy - s * 0.21), stripePaint);
+  canvas.drawLine(Offset(cx - s * 0.09, bodyCy - s * 0.29),
+      Offset(cx - s * 0.08, bodyCy - s * 0.21), stripePaint);
+  canvas.drawLine(Offset(cx + s * 0.09, bodyCy - s * 0.29),
+      Offset(cx + s * 0.08, bodyCy - s * 0.21), stripePaint);
 
-  final lookX = facing.dx * s * 0.05;
-  final lookY = facing.dy * s * 0.04;
+  // Rosy cheeks
+  final cheekPaint = Paint()
+    ..color = const Color(0xFFFF8A80).withValues(alpha: 0.45);
+  canvas.drawOval(
+    Rect.fromCenter(
+        center: Offset(cx - s * 0.21, bodyCy + s * 0.01),
+        width: s * 0.11,
+        height: s * 0.07),
+    cheekPaint,
+  );
+  canvas.drawOval(
+    Rect.fromCenter(
+        center: Offset(cx + s * 0.21, bodyCy + s * 0.01),
+        width: s * 0.11,
+        height: s * 0.07),
+    cheekPaint,
+  );
+
+  // Eyes, cute pink nose & whiskers
+  final lookX = facing.dx * s * 0.04;
+  final lookY = facing.dy * s * 0.03;
   final eyePaint = Paint()..color = const Color(0xFF212121);
-  for (final ex in [-s * 0.11, s * 0.11]) {
-    final eyePos = Offset(cx + ex + lookX, bodyCy - s * 0.02 + lookY);
-    canvas.drawCircle(eyePos, s * 0.058, eyePaint);
+  for (final ex in [-s * 0.12, s * 0.12]) {
+    final eyePos = Offset(cx + ex + lookX, bodyCy - s * 0.07 + lookY);
+    canvas.drawCircle(eyePos, s * 0.062, eyePaint);
     canvas.drawCircle(
-      eyePos + Offset(-s * 0.018, -s * 0.02),
-      s * 0.02,
+      eyePos + Offset(-s * 0.02, -s * 0.02),
+      s * 0.022,
       Paint()..color = Colors.white,
     );
   }
-  canvas.drawCircle(
-      Offset(cx + lookX * 0.8, bodyCy + s * 0.13 + lookY * 0.5), s * 0.056, eyePaint);
+
+  // Pink triangle/oval nose
+  canvas.drawOval(
+    Rect.fromCenter(
+        center: Offset(cx + lookX * 0.8, bodyCy + s * 0.01 + lookY * 0.5),
+        width: s * 0.075,
+        height: s * 0.055),
+    Paint()..color = const Color(0xFFEC407A),
+  );
+
+  // Whiskers
+  final whiskerPaint = Paint()
+    ..color = const Color(0xFF4E2A1E)
+    ..strokeWidth = max(0.9, s * 0.024)
+    ..strokeCap = StrokeCap.round;
+  for (final dy in [-s * 0.01, s * 0.04]) {
+    canvas.drawLine(
+      Offset(cx - s * 0.22, bodyCy + dy),
+      Offset(cx - s * 0.37, bodyCy + dy - s * 0.015),
+      whiskerPaint,
+    );
+    canvas.drawLine(
+      Offset(cx + s * 0.22, bodyCy + dy),
+      Offset(cx + s * 0.37, bodyCy + dy - s * 0.015),
+      whiskerPaint,
+    );
+  }
 
   if (hasMasterKey) {
     final bob = sin(animTime * 8) * s * 0.04;
     final badgeCenter = Offset(cx + s * 0.32, bodyCy - s * 0.34 + bob);
     canvas.drawCircle(badgeCenter, s * 0.17, Paint()..color = Colors.white);
-    canvas.drawCircle(badgeCenter, s * 0.13, Paint()..color = requiredKeyColor.color);
+    canvas.drawCircle(
+        badgeCenter, s * 0.13, Paint()..color = requiredKeyColor.color);
   }
+}
+
+class _MiniCharacterPainter extends CustomPainter {
+  final _MoveDir facing;
+  final double animTime;
+
+  _MiniCharacterPainter({
+    required this.facing,
+    required this.animTime,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    _drawChubbyCatExplorer(
+      canvas,
+      Offset.zero & size,
+      facing: facing,
+      animTime: animTime,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _MiniCharacterPainter old) =>
+      old.facing != facing || old.animTime != animTime;
 }
 
 class _MiniObjectPainter extends CustomPainter {
   final _MapObjType type;
   final _KeyColor? keyColor;
-  final _TreatKind? treatKind;
+  final _MemoryItem? treatKind;
   final Color? doorColor;
 
   _MiniObjectPainter({
@@ -4220,8 +4986,11 @@ class _MiniObjectPainter extends CustomPainter {
       case _MapObjType.clock:
         _drawPocketWatch(canvas, rect);
         break;
+      case _MapObjType.amulet:
+        _drawRewardAmulet(canvas, rect);
+        break;
       case _MapObjType.treat:
-        _drawMarketTreat(canvas, rect, treatKind ?? _TreatKind.kopi);
+        _drawMemoryItem(canvas, rect, treatKind ?? _MemoryItem.kopi);
         break;
     }
   }
@@ -4395,7 +5164,8 @@ class _HeritageParkPainter extends CustomPainter {
       originY = (size.height - tileSize * gridSize) / 2.0;
     }
 
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF1F3B24));
+    canvas.drawRect(
+        Offset.zero & size, Paint()..color = const Color(0xFF1F3B24));
 
     canvas.save();
     canvas.translate(originX, originY);
@@ -4407,7 +5177,6 @@ class _HeritageParkPainter extends CustomPainter {
     final maxY =
         min(gridSize - 1, ((size.height - originY) / tileSize).ceil() + 1);
 
-    // 1. Paint ground, hedges, lanterns, bridges, and animated koi ponds
     for (int y = minY; y <= maxY; y++) {
       for (int x = minX; x <= maxX; x++) {
         final rect =
@@ -4416,7 +5185,7 @@ class _HeritageParkPainter extends CustomPainter {
       }
     }
 
-    // 2. Glowing Hint Trail toward the next treat, unlocked door, key, or chest
+    // Hint trail only renders once triggered via the Reward Amulet
     if (showHintPath && solutionPath.length > 1) {
       final trailPaint = Paint()
         ..color = const Color(0xFFFFD54F).withValues(alpha: 0.72)
@@ -4448,7 +5217,6 @@ class _HeritageParkPainter extends CustomPainter {
       }
     }
 
-    // 3. FULL-Push Landing Preview ONLY (never draws a half-push target!)
     final s1x = playerX + selectedDir.dx;
     final s1y = playerY + selectedDir.dy;
     final s2x = playerX + selectedDir.dx * 2;
@@ -4461,7 +5229,6 @@ class _HeritageParkPainter extends CustomPainter {
       }
     }
 
-    // 4. Draw the 3 Heritage Courtyard Doors
     for (final door in doors) {
       if (door.x < minX || door.x > maxX || door.y < minY || door.y > maxY) {
         continue;
@@ -4478,14 +5245,15 @@ class _HeritageParkPainter extends CustomPainter {
       );
     }
 
-    // 5. Draw Map Objects (Chest, Master Key, Firecrackers, Watches, Market Treats)
     for (final obj in objects) {
       if (obj.collected) continue;
       if (obj.x < minX || obj.x > maxX || obj.y < minY || obj.y > maxY) {
         continue;
       }
-      final bob = (obj.type == _MapObjType.key || obj.type == _MapObjType.clock)
-          ? sin(animTime * 4.2 + obj.x * 1.5 + obj.y) * tileSize * 0.045
+      final bob = (obj.type == _MapObjType.key ||
+              obj.type == _MapObjType.clock ||
+              obj.type == _MapObjType.amulet)
+          ? sin(animTime * 4.5 + obj.x * 1.5 + obj.y) * tileSize * 0.05
           : (obj.type == _MapObjType.treat
               ? sin(animTime * 2.8 + obj.x + obj.y * 1.3) * tileSize * 0.025
               : 0.0);
@@ -4521,24 +5289,26 @@ class _HeritageParkPainter extends CustomPainter {
         case _MapObjType.clock:
           _drawPocketWatch(canvas, rect);
           break;
+        case _MapObjType.amulet:
+          _drawRewardAmulet(canvas, rect, animTime: animTime);
+          break;
         case _MapObjType.treat:
-          _drawMarketTreat(canvas, rect, obj.treatKind ?? _TreatKind.kopi);
+          _drawMemoryItem(canvas, rect, obj.treatKind ?? _MemoryItem.kopi);
           break;
         case _MapObjType.door:
           break;
       }
     }
 
-    // 6. Draw Fox Explorer
-    final foxRect = Rect.fromLTWH(
+    final catRect = Rect.fromLTWH(
       playerVisualX * tileSize,
       playerVisualY * tileSize,
       tileSize,
       tileSize,
     );
-    _drawFoxExplorer(
+    _drawChubbyCatExplorer(
       canvas,
-      foxRect,
+      catRect,
       facing: selectedDir,
       hopHeight: playerHopHeight,
       hasMasterKey: hasMasterKey,
@@ -4546,7 +5316,6 @@ class _HeritageParkPainter extends CustomPainter {
       animTime: animTime,
     );
 
-    // 7. Celebratory burst particles & floating popups
     for (final pt in particles) {
       final alpha = (1.0 - pt.age / pt.lifetime).clamp(0.0, 1.0);
       canvas.drawCircle(
@@ -4571,7 +5340,8 @@ class _HeritageParkPainter extends CustomPainter {
             fontSize: max(13.0, tileSize * 0.25),
             fontWeight: FontWeight.w900,
             shadows: [
-              Shadow(color: Colors.white.withValues(alpha: alpha), blurRadius: 4),
+              Shadow(
+                  color: Colors.white.withValues(alpha: alpha), blurRadius: 4),
             ],
           ),
         ),
@@ -4606,7 +5376,8 @@ class _HeritageParkPainter extends CustomPainter {
         canvas.drawRRect(
           RRect.fromRectAndRadius(stoneRect, Radius.circular(tileSize * 0.1)),
           Paint()
-            ..color = Color.lerp(baseColor, const Color(0xFFF6EBD4), 0.35 * hash)!,
+            ..color =
+                Color.lerp(baseColor, const Color(0xFFF6EBD4), 0.35 * hash)!,
         );
         canvas.drawRRect(
           RRect.fromRectAndRadius(stoneRect, Radius.circular(tileSize * 0.1)),
@@ -4799,8 +5570,8 @@ class _HeritageParkPainter extends CustomPainter {
           size.width - tp.width - 24, 10, tp.width + 16, tp.height + 10),
       const Radius.circular(12),
     );
-    canvas.drawRRect(
-        pillRect, Paint()..color = const Color(0xFF5D2A18).withValues(alpha: 0.86));
+    canvas.drawRRect(pillRect,
+        Paint()..color = const Color(0xFF5D2A18).withValues(alpha: 0.86));
     canvas.drawRRect(
       pillRect,
       Paint()
@@ -4823,8 +5594,7 @@ class _HeritageParkPainter extends CustomPainter {
       if (offscreen) {
         final center = Offset(size.width / 2, size.height / 2);
         final angle = atan2(gy - center.dy, gx - center.dx);
-        final arrowPos = Offset(
-            gx.clamp(margin, size.width - margin),
+        final arrowPos = Offset(gx.clamp(margin, size.width - margin),
             gy.clamp(margin, size.height - margin));
 
         canvas.save();
@@ -4852,4 +5622,3 @@ class _HeritageParkPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _HeritageParkPainter old) => true;
 }
-
