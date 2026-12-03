@@ -663,7 +663,7 @@ class _TreasureHuntV2SensorPortScreenState
   final _RandomForestClassifier _rfClassifier = _RandomForestClassifier();
 
   // ---- Python bridge (pushpoint_bridge.py) ----
-  static const String _bridgeBase = 'http://127.0.0.1:5051';
+  static const String _bridgeBase = 'http://127.0.0.1:5000';
   static const Duration _pollInterval = Duration(milliseconds: 80);
   static const int _staleAfterMs = 1500;
   final http.Client _http = http.Client();
@@ -709,6 +709,7 @@ class _TreasureHuntV2SensorPortScreenState
   bool _showHintPath = false;
   bool _amuletSpawnedThisLevel = false;
   bool _amuletCollectedThisLevel = false;
+  int _stageFullPressBaseline = 0;
   bool _followCamera = true;
   bool _isPaused = false;
 
@@ -785,6 +786,8 @@ class _TreasureHuntV2SensorPortScreenState
         _MrcLevel.mrc4 => 0.8,
         _MrcLevel.mrc5 => 1.0,
       };
+
+  int get _stageFullPresses => max(0, _stats.full - _stageFullPressBaseline);
 
   int get _remainingLights => (_clockSec / 10.0).ceil().clamp(0, 12);
   int get _currentZone => (_playerY ~/ 5) * 3 + (_playerX ~/ 5) + 1;
@@ -866,6 +869,7 @@ class _TreasureHuntV2SensorPortScreenState
   Future<void> _pollBridge() async {
     if (_polling) return;
     _polling = true;
+
     try {
       final results = await Future.wait([
         _getJson('/api/sensors'),
@@ -1303,8 +1307,110 @@ class _TreasureHuntV2SensorPortScreenState
     return spots;
   }
 
+  /// Checks whether [goal] can be reached from [start] using ONLY full-press
+  /// 2-tile strides (matching [_movePlayerInDirection] when [isFull == true]).
+  bool _canReachWithFullPresses(
+    Point<int> start,
+    Point<int> goal, {
+    Set<Point<int>> extraHazards = const <Point<int>>{},
+  }) {
+    if (start == goal) return true;
+
+    bool hasHazardAt(int x, int y) {
+      if (extraHazards.contains(Point(x, y))) return true;
+      for (final o in _objects) {
+        if (!o.collected && o.isHazard && o.x == x && o.y == y) return true;
+      }
+      return false;
+    }
+
+    final queue = <Point<int>>[start];
+    final visited = <Point<int>>{start};
+
+    while (queue.isNotEmpty) {
+      final curr = queue.removeAt(0);
+      if (curr == goal) return true;
+
+      for (final dir in _MoveDir.values) {
+        final s1x = curr.x + dir.dx;
+        final s1y = curr.y + dir.dy;
+        if (!_isWalkableBase(s1x, s1y)) continue;
+
+        final door1 = _doorAt(s1x, s1y);
+        if (door1 != null && !door1.opened && !_isDoorReady(door1)) {
+          continue;
+        }
+
+        final obj1 = _objectAt(s1x, s1y);
+        if (obj1 != null && obj1.type == _MapObjType.chest && !_hasMasterKey) {
+          continue;
+        }
+
+        final s2x = curr.x + dir.dx * 2;
+        final s2y = curr.y + dir.dy * 2;
+        final door2 = _doorAt(s2x, s2y);
+        final step2LockedDoor =
+            door2 != null && !door2.opened && !_isDoorReady(door2);
+        final obj2 =
+            _isWalkableBase(s2x, s2y) ? _objectAt(s2x, s2y) : null;
+        final step2LockedChest =
+            obj2 != null && obj2.type == _MapObjType.chest && !_hasMasterKey;
+        final step2HazardBrake =
+            _isWalkableBase(s2x, s2y) && hasHazardAt(s2x, s2y);
+
+        final canStep2 = _isWalkableBase(s2x, s2y) &&
+            !step2LockedDoor &&
+            !step2LockedChest &&
+            !step2HazardBrake;
+
+        final next = canStep2 ? Point(s2x, s2y) : Point(s1x, s1y);
+        if (next == goal) return true;
+        if (visited.add(next)) {
+          queue.add(next);
+        }
+      }
+    }
+
+    return false;
+  }
+
+  /// Picks a spot from [spots] that is reachable from [origin] using only
+  /// full presses, and (when [isHazard] is true) does not block full-press
+  /// reachability to any objective in [mustStillReach].
+  Point<int>? _takeFullPressSpot(
+    List<Point<int>> spots, {
+    required Point<int> origin,
+    List<Point<int>> mustStillReach = const <Point<int>>[],
+    bool isHazard = false,
+  }) {
+    final extraHazards = isHazard ? <Point<int>>{} : null;
+    for (int i = spots.length - 1; i >= 0; i--) {
+      final candidate = spots[i];
+      if (!_canReachWithFullPresses(origin, candidate)) continue;
+
+      if (isHazard && extraHazards != null) {
+        extraHazards
+          ..clear()
+          ..add(candidate);
+        final blocksTarget = mustStillReach.any(
+          (target) => !_canReachWithFullPresses(
+            origin,
+            target,
+            extraHazards: extraHazards,
+          ),
+        );
+        if (blocksTarget) continue;
+      }
+
+      spots.removeAt(i);
+      return candidate;
+    }
+    return null;
+  }
+
   void _setupLevel(int levelNum) {
     _level = levelNum;
+    _stageFullPressBaseline = _stats.full;
     _playerX = spawnPos.x;
     _playerY = spawnPos.y;
     _snapVisualToPlayer();
@@ -1450,43 +1556,86 @@ class _TreasureHuntV2SensorPortScreenState
     };
 
     int uid = 0;
+    final door1Pos = Point(_doors[0].x, _doors[0].y);
+    final door2Pos = Point(_doors[1].x, _doors[1].y);
+    final door3Pos = Point(_doors[2].x, _doors[2].y);
 
-    // Region A (Zones 1 & 4): Stage-1 Items -> Unlocks Door 1
+    // Region A (Zones 1 & 4): Stage-1 Items -> Unlocks Door 1 (full-press reachable)
     final regionASpots = _collectRegionSpots({1, 4});
-    for (int i = 0; i < stage1Items.length && regionASpots.isNotEmpty; i++) {
-      final p = regionASpots.removeLast();
+    final stage1Objs = <_MapObject>[];
+    for (int i = 0; i < stage1Items.length; i++) {
+      final p = _takeFullPressSpot(regionASpots, origin: spawnPos) ??
+          (regionASpots.isNotEmpty ? regionASpots.removeLast() : spawnPos);
       final kind = stage1Items[i];
       _treatList.add(_TreatTask(kind: kind, stage: 1));
-      _objects.add(_MapObject(
+      final obj = _MapObject(
         uid: 'item1_${uid++}',
         type: _MapObjType.treat,
         x: p.x,
         y: p.y,
         stage: 1,
         treatKind: kind,
-      ));
+      );
+      stage1Objs.add(obj);
+      _objects.add(obj);
     }
 
-    // Region B (Zones 2, 3, 5, 6): Stage-2 Items -> Unlocks Door 2
+    // Ensure Door 1 is reachable using only full presses once stage-1 items are collected
+    for (final o in stage1Objs) {
+      o.collected = true;
+    }
+    if (!_canReachWithFullPresses(spawnPos, door1Pos) &&
+        stage1Objs.isNotEmpty) {
+      final fallback = _takeFullPressSpot(
+        _collectRegionSpots({1, 4}, avoidSpawnAndBridges: false),
+        origin: spawnPos,
+      );
+      if (fallback != null) {
+        final lastObj = stage1Objs.last;
+        _objects.remove(lastObj);
+        final replacement = _MapObject(
+          uid: lastObj.uid,
+          type: lastObj.type,
+          x: fallback.x,
+          y: fallback.y,
+          stage: lastObj.stage,
+          treatKind: lastObj.treatKind,
+          collected: true,
+        );
+        stage1Objs[stage1Objs.length - 1] = replacement;
+        _objects.add(replacement);
+      }
+    }
+    for (final o in stage1Objs) {
+      o.collected = false;
+    }
+
+    // Region B (Zones 2, 3, 5, 6): Stage-2 Items -> Unlocks Door 2 (full-press reachable)
     final regionBSpots = _collectRegionSpots({2, 3, 5, 6});
-    for (int i = 0; i < stage2Items.length && regionBSpots.isNotEmpty; i++) {
-      final p = regionBSpots.removeLast();
+    final stage2Objs = <_MapObject>[];
+    for (int i = 0; i < stage2Items.length; i++) {
+      final p = _takeFullPressSpot(regionBSpots, origin: door1Pos) ??
+          (regionBSpots.isNotEmpty ? regionBSpots.removeLast() : door1Pos);
       final kind = stage2Items[i];
       _treatList.add(_TreatTask(kind: kind, stage: 2));
-      _objects.add(_MapObject(
+      final obj = _MapObject(
         uid: 'item2_${uid++}',
         type: _MapObjType.treat,
         x: p.x,
         y: p.y,
         stage: 2,
         treatKind: kind,
-      ));
+      );
+      stage2Objs.add(obj);
+      _objects.add(obj);
     }
 
     // Region C (Zones 7 & 8): Master Key -> Unlocks Door 3 (Next Chapter Gate)
     final regionCSpots = _collectRegionSpots({7, 8});
+    Point<int>? keyPos;
     if (regionCSpots.isNotEmpty) {
-      final keyPos = regionCSpots.removeLast();
+      keyPos = _takeFullPressSpot(regionCSpots, origin: door2Pos) ??
+          regionCSpots.removeLast();
       _objects.add(_MapObject(
         uid: 'key_${uid++}',
         type: _MapObjType.key,
@@ -1507,20 +1656,26 @@ class _TreasureHuntV2SensorPortScreenState
       keyColor: _requiredKeyColor,
     ));
 
-    // Pocket Watches (+15s)
-    for (final pool in [regionASpots, regionBSpots, regionCSpots]) {
+    // Pocket Watches (+15s) placed on full-press-reachable spots
+    final watchOrigins = [spawnPos, door1Pos, door2Pos];
+    final watchPools = [regionASpots, regionBSpots, regionCSpots];
+    for (int i = 0; i < watchPools.length; i++) {
+      final pool = watchPools[i];
       if (pool.isNotEmpty) {
-        final p = pool.removeLast();
-        _objects.add(_MapObject(
-          uid: 'clock_${uid++}',
-          type: _MapObjType.clock,
-          x: p.x,
-          y: p.y,
-        ));
+        final p = _takeFullPressSpot(pool, origin: watchOrigins[i]);
+        if (p != null) {
+          _objects.add(_MapObject(
+            uid: 'clock_${uid++}',
+            type: _MapObjType.clock,
+            x: p.x,
+            y: p.y,
+          ));
+        }
       }
     }
 
-    // Festive Firecrackers
+    // Festive Firecrackers — only placed where they do NOT block full-press
+    // reachability to any required objective, door, or the chest.
     bool nearDoorOrBridge(Point<int> p) {
       for (final d in _doors) {
         if ((p.x - d.x).abs() + (p.y - d.y).abs() <= 1) return true;
@@ -1528,21 +1683,57 @@ class _TreasureHuntV2SensorPortScreenState
       return p.x == 5 || p.x == 10 || p.y == 5 || p.y == 10;
     }
 
-    final hazardSpots = <Point<int>>[
-      ...regionASpots.where((p) => !nearDoorOrBridge(p)).take(1),
-      ...regionBSpots.where((p) => !nearDoorOrBridge(p)).take(2 + levelNum),
-      ...regionCSpots
-          .where((p) => !nearDoorOrBridge(p))
-          .take(1 + (levelNum > 1 ? 1 : 0)),
+    final stage1Targets = [
+      ...stage1Objs.map((o) => Point(o.x, o.y)),
+      door1Pos,
     ];
-    for (final p in hazardSpots) {
-      _objects.add(_MapObject(
-        uid: 'haz_${uid++}',
-        type: _MapObjType.firecracker,
-        x: p.x,
-        y: p.y,
-      ));
+    final stage2Targets = [
+      ...stage2Objs.map((o) => Point(o.x, o.y)),
+      door2Pos,
+    ];
+    final stage3Targets = [
+      if (keyPos != null) keyPos,
+      door3Pos,
+      _chestPos,
+    ];
+
+    void addSafeHazards(
+      List<Point<int>> pool,
+      int maxCount,
+      Point<int> origin,
+      List<Point<int>> targets,
+    ) {
+      int placed = 0;
+      final candidates = pool.where((p) => !nearDoorOrBridge(p)).toList();
+      for (final p in candidates) {
+        if (placed >= maxCount) break;
+        final taken = _takeFullPressSpot(
+          [p],
+          origin: origin,
+          mustStillReach: targets,
+          isHazard: true,
+        );
+        if (taken != null) {
+          pool.remove(taken);
+          _objects.add(_MapObject(
+            uid: 'haz_${uid++}',
+            type: _MapObjType.firecracker,
+            x: taken.x,
+            y: taken.y,
+          ));
+          placed++;
+        }
+      }
     }
+
+    addSafeHazards(regionASpots, 1, spawnPos, stage1Targets);
+    addSafeHazards(regionBSpots, 2 + levelNum, door1Pos, stage2Targets);
+    addSafeHazards(
+      regionCSpots,
+      1 + (levelNum > 1 ? 1 : 0),
+      door2Pos,
+      stage3Targets,
+    );
 
     _recomputeRoute();
   }
@@ -1551,10 +1742,11 @@ class _TreasureHuntV2SensorPortScreenState
     if (_amuletSpawnedThisLevel || _amuletCollectedThisLevel) return;
     _amuletSpawnedThisLevel = true;
 
+    final origin = Point(_playerX, _playerY);
     Point<int>? bestSpot;
     int bestDist = 9999;
 
-    for (int radius = 1; radius <= 3; radius++) {
+    for (int radius = 1; radius <= 4; radius++) {
       for (int dy = -radius; dy <= radius; dy++) {
         for (int dx = -radius; dx <= radius; dx++) {
           if (dx == 0 && dy == 0) continue;
@@ -1564,10 +1756,12 @@ class _TreasureHuntV2SensorPortScreenState
           if (_doorAt(tx, ty) != null) continue;
           if (tx == _chestPos.x && ty == _chestPos.y) continue;
           if (_objectAt(tx, ty) != null) continue;
+          final candidate = Point(tx, ty);
+          if (!_canReachWithFullPresses(origin, candidate)) continue;
           final dist = dx.abs() + dy.abs();
           if (dist < bestDist) {
             bestDist = dist;
-            bestSpot = Point(tx, ty);
+            bestSpot = candidate;
           }
         }
       }
@@ -1594,7 +1788,7 @@ class _TreasureHuntV2SensorPortScreenState
         count: 18,
       );
       _feedbackText =
-          '5 Full Presses reached! A golden Hint Amulet appeared nearby — walk over it to light up the hint trail!';
+          '$amuletUnlockFullPresses Full Presses reached this stage! A golden Hint Amulet appeared nearby — walk over it to light up the hint trail!';
       _feedbackColor = const Color(0xFF9A6700);
     }
   }
@@ -1788,8 +1982,8 @@ class _TreasureHuntV2SensorPortScreenState
                       ),
                       const SizedBox(height: 14),
                       const Text(
-                        '• A FULL push gives your cat a 2-tile stride and lets your cat hop safely over firecrackers for +5 bonus points.\n'
-                        '• Take your time—there is no rush when learning the controls.',
+                        '• Every round is laid out so you can complete it using only FULL pushes (2-tile strides).\n'
+                        '• A FULL push also lets your cat hop safely over firecrackers for +5 bonus points.',
                         style: TextStyle(fontSize: 15, height: 1.5),
                       ),
                     ],
@@ -1831,7 +2025,7 @@ class _TreasureHuntV2SensorPortScreenState
                       ),
                       const SizedBox(height: 14),
                       const Text(
-                        '• After $amuletUnlockFullPresses full presses (in any direction), a golden Hint Amulet appears near your cat.\n'
+                        '• After $amuletUnlockFullPresses full presses in a stage (in any direction), a golden Hint Amulet appears near your cat.\n'
                         '• Walk over the amulet to collect it and turn on the glowing hint trail toward your next goal.',
                         style: TextStyle(fontSize: 15, height: 1.5),
                       ),
@@ -2433,9 +2627,9 @@ class _TreasureHuntV2SensorPortScreenState
       return;
     }
 
-    // Spawn the hint amulet after 5 full presses (whether in the right direction or not)
+    // Spawn the hint amulet after 5 full presses in the current stage
     if (result == PressResult.full &&
-        _stats.full >= amuletUnlockFullPresses &&
+        _stageFullPresses >= amuletUnlockFullPresses &&
         !_amuletSpawnedThisLevel &&
         !_amuletCollectedThisLevel) {
       _spawnRewardAmuletNearPlayer();
@@ -2755,9 +2949,9 @@ class _TreasureHuntV2SensorPortScreenState
         return 'Hint trail is off — collect the golden Hint Amulet near your cat to turn it on!';
       }
       final leftForAmulet =
-          max(0, amuletUnlockFullPresses - _stats.full);
+          max(0, amuletUnlockFullPresses - _stageFullPresses);
       return leftForAmulet > 0
-          ? 'Hint trail is off ($leftForAmulet full push(es) until Hint Amulet appears).'
+          ? 'Hint trail is off ($leftForAmulet full push(es) this stage until Hint Amulet appears).'
           : 'Hint trail is off.';
     }
 
@@ -4384,7 +4578,8 @@ void _drawRewardAmulet(
     Paint()
       ..shader = const RadialGradient(
         colors: [Color(0xFFFFF176), Color(0xFFD4920B)],
-      ).createShader(Rect.fromCircle(center: Offset(cx, cy + s * 0.04), radius: r)),
+      ).createShader(
+          Rect.fromCircle(center: Offset(cx, cy + s * 0.04), radius: r)),
   );
   canvas.drawCircle(
     Offset(cx, cy + s * 0.04),
