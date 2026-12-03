@@ -4202,7 +4202,7 @@ class _TreasureHuntV2SensorPortScreenState
 
   String get _bridgeStatusText {
     if (!_bridgeReachable) {
-      return 'Bridge offline - run pushpoint_bridge.py (127.0.0.1:5051)';
+      return 'Bridge offline - run pushpoint_bridge.py (127.0.0.1:5000)';
     }
     if (!_deviceConnected) {
       return _deviceError.isEmpty
