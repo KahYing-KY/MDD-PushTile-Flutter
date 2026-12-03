@@ -652,7 +652,7 @@ class _TreasureHuntV2SensorPortScreenState
   static const Point<int> spawnPos = Point(2, 2);
 
   static const double _hallFullDelta = 350.0;
-  static const double _fsrFullDelta = 800.0;
+  static const double _fsrFullDelta = 1500.0;
 
   static const Map<String, _MoveDir> _nfcDirectionMap = {};
 
@@ -950,7 +950,7 @@ class _TreasureHuntV2SensorPortScreenState
       if (fsrCal) {
         fsrDepth = fsrPressed ? 1.0 : 0.0;
       } else if (_fsrBaseline != null) {
-        fsrDepth = ((fsrRaw - _fsrBaseline!).clamp(0.0, double.infinity) /
+        fsrDepth = (((fsrRaw - _fsrBaseline!).abs()).clamp(0.0, double.infinity) /
                 _fsrFullDelta)
             .clamp(0.0, 1.0);
       } else {
