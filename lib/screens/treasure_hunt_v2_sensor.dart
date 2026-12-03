@@ -2151,126 +2151,128 @@ class _TreasureHuntV2SensorPortScreenState
       child: Container(
         color: Colors.black.withValues(alpha: 0.45),
         alignment: Alignment.center,
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(14),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 460),
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFFBF2),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: note.item.color, width: 3),
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black38,
-                  blurRadius: 16,
-                  offset: Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: note.item.color.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '${note.stageLabel} • +${note.pointsAwarded} pts',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.bold,
-                          color: note.item.color,
+          child: SingleChildScrollView(
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBF2),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: note.item.color, width: 3),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Colors.black38,
+                    blurRadius: 16,
+                    offset: Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 9, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: note.item.color.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '${note.stageLabel} • +${note.pointsAwarded} pts',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: note.item.color,
+                          ),
                         ),
                       ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      'Closes in ${secsCeil}s',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black54,
+                      const Spacer(),
+                      Text(
+                        'Closes in ${secsCeil}s',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.black54,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: 54,
+                    height: 54,
+                    child: CustomPaint(
+                      painter: _MiniObjectPainter(
+                        type: _MapObjType.treat,
+                        treatKind: note.item,
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: 68,
-                  height: 68,
-                  child: CustomPaint(
-                    painter: _MiniObjectPainter(
-                      type: _MapObjType.treat,
-                      treatKind: note.item,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    note.item.name,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF3E2723),
                     ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  note.item.name,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF3E2723),
+                  const SizedBox(height: 2),
+                  Text(
+                    note.item.category.label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: note.item.color,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  note.item.category.label,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: note.item.color,
+                  const SizedBox(height: 6),
+                  Text(
+                    note.item.description,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      height: 1.35,
+                      color: Colors.black87,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  note.item.description,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 14.5,
-                    height: 1.45,
-                    color: Colors.black87,
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 6,
+                      color: note.item.color,
+                      backgroundColor: Colors.black12,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 7,
-                    color: note.item.color,
-                    backgroundColor: Colors.black12,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: _dismissMemoryNote,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: note.item.color,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(46),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _dismissMemoryNote,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: note.item.color,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(42),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: const Text(
+                        'Continue Walking',
+                        style: TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.bold),
                       ),
                     ),
-                    child: const Text(
-                      'Continue Walking',
-                      style:
-                          TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
-                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -3452,22 +3454,31 @@ class _TreasureHuntV2SensorPortScreenState
                           ? Icons.auto_awesome_rounded
                           : Icons.lock_outline_rounded,
                       size: 14,
-                      color: const Color(0xFF8D5524),
+                      color: _amuletCollectedThisLevel
+                          ? const Color(0xFF8D5524)
+                          : Colors.grey,
                     ),
                     label: Text(
                       _showHintPath
                           ? 'Hint Trail (Active)'
                           : 'Hint Trail (Amulet @ $amuletUnlockFullPresses Full)',
-                      style: const TextStyle(fontSize: 12),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: _amuletCollectedThisLevel
+                            ? Colors.black87
+                            : Colors.grey.shade600,
+                      ),
                     ),
                     selected: _showHintPath,
                     selectedColor: const Color(0xFFFFE082),
+                    backgroundColor: _amuletCollectedThisLevel
+                        ? null
+                        : Colors.grey.shade200,
+                    disabledColor: Colors.grey.shade200,
                     visualDensity: VisualDensity.compact,
-                    onSelected: (v) {
-                      if (_amuletCollectedThisLevel || v) {
-                        setState(() => _showHintPath = v);
-                      }
-                    },
+                    onSelected: _amuletCollectedThisLevel
+                        ? (v) => setState(() => _showHintPath = v)
+                        : null,
                   ),
                 ],
               ),
@@ -4774,7 +4785,6 @@ void _drawMemoryItem(Canvas canvas, Rect rect, _MemoryItem kind) {
 
   switch (kind.category) {
     case _MemoryCategory.marketTreat:
-      // Warm ceramic treat & citrus emblem
       canvas.drawCircle(
           Offset(cx, cy + s * 0.04), s * 0.24, Paint()..color = kind.color);
       canvas.drawCircle(
@@ -4786,7 +4796,6 @@ void _drawMemoryItem(Canvas canvas, Rect rect, _MemoryItem kind) {
       break;
 
     case _MemoryCategory.culturalHoliday:
-      // Festive lantern / red-and-gold celebration emblem
       final lantern = RRect.fromRectAndRadius(
         Rect.fromCenter(
             center: Offset(cx, cy + s * 0.02),
@@ -4812,7 +4821,6 @@ void _drawMemoryItem(Canvas canvas, Rect rect, _MemoryItem kind) {
       break;
 
     case _MemoryCategory.floraAndFauna:
-      // Blossom petals around a bright center
       for (int i = 0; i < 5; i++) {
         final a = i * 2 * pi / 5 - pi / 2;
         canvas.drawCircle(
@@ -4826,7 +4834,6 @@ void _drawMemoryItem(Canvas canvas, Rect rect, _MemoryItem kind) {
       break;
 
     case _MemoryCategory.landmark:
-      // Archway / skyline tower icon
       final arch = RRect.fromRectAndCorners(
         Rect.fromCenter(
             center: Offset(cx, cy + s * 0.04),
@@ -4855,7 +4862,6 @@ void _drawChubbyCatExplorer(
   final cy = rect.center.dy;
   final s = rect.width;
 
-  // Ground shadow
   final shadowScale = (1.0 - hopHeight * 0.65).clamp(0.45, 1.0);
   canvas.drawOval(
     Rect.fromCenter(
@@ -4873,7 +4879,6 @@ void _drawChubbyCatExplorer(
     ..style = PaintingStyle.stroke
     ..strokeWidth = max(1.2, s * 0.036);
 
-  // Curled chubby tail
   final wag = sin(animTime * 5.0) * s * 0.04;
   final tailBase = Offset(cx - facing.dx * s * 0.30, bodyCy + s * 0.18);
   final tailTip =
@@ -4888,7 +4893,6 @@ void _drawChubbyCatExplorer(
   );
   canvas.drawCircle(tailTip, s * 0.065, Paint()..color = const Color(0xFFFFF8EE));
 
-  // Round plump body
   final bodyRect = Rect.fromCenter(
     center: Offset(cx, bodyCy + s * 0.18),
     width: s * 0.66,
@@ -4904,7 +4908,6 @@ void _drawChubbyCatExplorer(
   );
   canvas.drawOval(bodyRect, outline);
 
-  // Little chubby front paws
   canvas.drawOval(
     Rect.fromCenter(
         center: Offset(cx - s * 0.14, bodyCy + s * 0.34),
@@ -4920,7 +4923,6 @@ void _drawChubbyCatExplorer(
     Paint()..color = const Color(0xFFFFF8EE),
   );
 
-  // Rounded cat ears
   final earPaint = Paint()..color = const Color(0xFFF29F4B);
   final innerEar = Paint()..color = const Color(0xFFF48FB1);
 
@@ -4943,7 +4945,6 @@ void _drawChubbyCatExplorer(
   canvas.drawCircle(
       Offset(cx + s * 0.23, bodyCy - s * 0.24), s * 0.055, innerEar);
 
-  // Wide chubby cat head
   final headRect = Rect.fromCenter(
     center: Offset(cx, bodyCy - s * 0.05),
     width: s * 0.72,
@@ -4959,7 +4960,6 @@ void _drawChubbyCatExplorer(
   );
   canvas.drawOval(headRect, outline);
 
-  // Soft tabby forehead stripes
   final stripePaint = Paint()
     ..color = const Color(0xFFD97E2A).withValues(alpha: 0.55)
     ..strokeWidth = max(1.1, s * 0.032)
@@ -4971,7 +4971,6 @@ void _drawChubbyCatExplorer(
   canvas.drawLine(Offset(cx + s * 0.09, bodyCy - s * 0.29),
       Offset(cx + s * 0.08, bodyCy - s * 0.21), stripePaint);
 
-  // Rosy cheeks
   final cheekPaint = Paint()
     ..color = const Color(0xFFFF8A80).withValues(alpha: 0.45);
   canvas.drawOval(
@@ -4989,7 +4988,6 @@ void _drawChubbyCatExplorer(
     cheekPaint,
   );
 
-  // Eyes, cute pink nose & whiskers
   final lookX = facing.dx * s * 0.04;
   final lookY = facing.dy * s * 0.03;
   final eyePaint = Paint()..color = const Color(0xFF212121);
@@ -5003,7 +5001,6 @@ void _drawChubbyCatExplorer(
     );
   }
 
-  // Pink triangle/oval nose
   canvas.drawOval(
     Rect.fromCenter(
         center: Offset(cx + lookX * 0.8, bodyCy + s * 0.01 + lookY * 0.5),
@@ -5012,7 +5009,6 @@ void _drawChubbyCatExplorer(
     Paint()..color = const Color(0xFFEC407A),
   );
 
-  // Whiskers
   final whiskerPaint = Paint()
     ..color = const Color(0xFF4E2A1E)
     ..strokeWidth = max(0.9, s * 0.024)
