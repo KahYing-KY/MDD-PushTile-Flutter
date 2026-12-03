@@ -1,6 +1,6 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flserial/flserial.dart';
+import 'push_input.dart';
+import 'serial_sensor_service.dart';
 
 class PushPointScreen extends StatefulWidget {
   const PushPointScreen({super.key});
@@ -10,150 +10,298 @@ class PushPointScreen extends StatefulWidget {
 }
 
 class _PushPointScreenState extends State<PushPointScreen> {
-  String _statusText = "Tap 'Connect Port' to open serial connection...";
-  late final FlSerial _serialPort;
-  bool _isConnected = false;
+  final SerialSensorService _service = SerialSensorService.instance;
 
-  Map<String, dynamic> _data = {
-    "hall_raw": 0,
-    "hall_avg": 0.0,
-    "hall_v": 0.0,
-    "fsr_raw": 0,
-    "fsr_avg": 0.0,
-    "fsr_v": 0.0,
-    "nfc_uid": "None"
-  };
-
-  @override
-  void initState() {
-    super.initState();
-    _serialPort = FlSerial();
-  }
-
-  Future<void> _connectSerial() async {
-    try {
-      final ports = await FlSerial.availablePorts();
-      if (ports.isEmpty) {
-        setState(() => _statusText = "No serial ports found. Check USB connection.");
-        return;
-      }
-
-      final targetPort = ports.first;
-      final config = SerialConfig(baudRate: 115200);
-
-      final success = await _serialPort.open(targetPort.path, config);
-
-      if (!success) {
-        setState(() => _statusText = "Failed to open port ${targetPort.path}");
-        return;
-      }
-
-      setState(() {
-        _isConnected = true;
-        _statusText = "Connected to ${targetPort.path}";
-      });
-
-      // FIXED: Use flserial's events stream and filter by SerialEventType.data
-      _serialPort.events.listen((event) {
-        if (event.type == SerialEventType.data) {
-          final data = event.data;
-          if (data != null) {
-            final line = utf8.decode(data).trim();
-            try {
-              if (line.startsWith("{") && line.endsWith("}")) {
-                final parsedData = jsonDecode(line);
-                setState(() {
-                  _data = parsedData;
-                });
-              }
-            } catch (e) {
-              // Ignore incomplete fragments or console prints
-            }
-          }
-        }
-      }, onError: (error) {
-        setState(() => _statusText = "Stream Error: $error");
-      });
-      
-    } catch (e) {
-      setState(() => _statusText = "Connection failed: $e");
+  Color _pressColor(PressResult r) {
+    switch (r) {
+      case PressResult.full:
+        return kFullColor;
+      case PressResult.half:
+        return kHalfColor;
+      case PressResult.none:
+        return kNoneColor;
     }
   }
 
-  @override
-  void dispose() {
-    _serialPort.close();
-    _serialPort.dispose();
-    super.dispose();
+  String _pressLabel(PressResult r) {
+    switch (r) {
+      case PressResult.full:
+        return 'FULL PRESS';
+      case PressResult.half:
+        return 'HALF PRESS';
+      case PressResult.none:
+        return 'NO PRESS';
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('PushPoint System Monitor')),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
+      body: AnimatedBuilder(
+        animation: _service,
+        builder: (context, _) {
+          final overallColor = _pressColor(_service.currentPress);
+          return ListView(
+            padding: const EdgeInsets.all(16.0),
+            children: [
+              // USB Connection Bar
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      _service.statusText,
+                      style: const TextStyle(
+                        color: Colors.blueGrey,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  if (!_service.isConnected)
+                    ElevatedButton.icon(
+                      onPressed: _service.connect,
+                      icon: const Icon(Icons.usb),
+                      label: const Text('Connect Port'),
+                    )
+                  else
+                    OutlinedButton.icon(
+                      onPressed: _service.disconnect,
+                      icon: const Icon(Icons.link_off),
+                      label: const Text('Disconnect'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Connection stays active when you navigate to games.',
+                style: TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+              const Divider(height: 24),
+
+              // Overall Combined Press Banner
+              Card(
+                color: overallColor.withValues(alpha: 0.14),
+                child: Padding(
+                  padding: const EdgeInsets.all(14.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Overall Detected Input State',
+                                style: TextStyle(
+                                    fontSize: 12, color: Colors.black54),
+                              ),
+                              Text(
+                                _pressLabel(_service.currentPress),
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                  color: overallColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                          Chip(
+                            avatar: Icon(
+                              _service.nfcConfirmed
+                                  ? Icons.verified
+                                  : Icons.nfc_rounded,
+                              size: 18,
+                              color: _service.nfcConfirmed
+                                  ? kFullColor
+                                  : Colors.black45,
+                            ),
+                            label: Text(
+                              _service.nfcConfirmed
+                                  ? 'NFC Active'
+                                  : 'NFC Standby',
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      // Quick 4-Set Status Row
+                      Row(
+                        children: _service.sets.map((s) {
+                          final c = _pressColor(s.currentPress);
+                          return Expanded(
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(horizontal: 3),
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              decoration: BoxDecoration(
+                                color: c.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: c),
+                              ),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    s.label,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Text(
+                                    _pressLabel(s.currentPress)
+                                        .replaceAll(' PRESS', ''),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: c,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // 4 Individual Sensor Set Cards
+              for (final sensorSet in _service.sets) ...[
+                _buildSensorSetCard(sensorSet),
+                const SizedBox(height: 12),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildSensorSetCard(SensorSetData s) {
+    final pressColor = _pressColor(s.currentPress);
+
+    return Card(
+      elevation: 2,
+      child: Padding(
+        padding: const EdgeInsets.all(14.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Header: Set Name, Press Badge, NFC Status Chip
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(
-                  child: Text(_statusText, style: const TextStyle(color: Colors.blueGrey, fontSize: 13)),
+                Row(
+                  children: [
+                    Text(
+                      'Sensor ${s.label}',
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: pressColor.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        _pressLabel(s.currentPress),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: pressColor,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                if (!_isConnected)
-                  ElevatedButton.icon(
-                    onPressed: _connectSerial,
-                    icon: const Icon(Icons.usb),
-                    label: const Text("Connect Port"),
+                Chip(
+                  visualDensity: VisualDensity.compact,
+                  avatar: Icon(
+                    s.nfcConfirmed ? Icons.verified : Icons.nfc_rounded,
+                    size: 16,
+                    color: s.nfcConfirmed ? kFullColor : Colors.black45,
                   ),
+                  label: Text(
+                    s.nfcConfirmed ? 'NFC OK' : 'NFC Standby',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
               ],
             ),
-            const Divider(height: 20),
-            
-            // NFC Card
-            Card(
-              child: ListTile(
-                title: const Text("PN532 NFC Reader", style: TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text("UID: ${_data['nfc_uid']}", style: const TextStyle(fontSize: 18, color: Colors.blue)),
+            const SizedBox(height: 6),
+
+            // PN532 NFC UID
+            Text(
+              'PN532 NFC UID: ${s.nfcUid}',
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Colors.blue,
               ),
             ),
-            const SizedBox(height: 10),
+            const Divider(height: 18),
 
-            // Hall Sensor Card
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text("SS49E Hall Sensor", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    const SizedBox(height: 5),
-                    Text("Raw ADC: ${_data['hall_raw']}"),
-                    Text("Average ADC: ${_data['hall_avg']}"),
-                    Text("Voltage: ${_data['hall_v']} mV"),
-                  ],
+            // SS49E Hall Sensor Section
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'SS49E Hall Sensor',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                 ),
-              ),
+                Text(
+                  '${s.hallDepthPct.toStringAsFixed(0)}%',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 4),
+            LinearProgressIndicator(
+              value: s.hallDepthPct / 100.0,
+              minHeight: 7,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Raw: ${s.hallRaw}  |  Avg: ${s.hallAvg.toStringAsFixed(1)}  |  ${s.hallVoltageMv.toStringAsFixed(1)} mV',
+              style: const TextStyle(fontSize: 12, color: Colors.black87),
+            ),
+            const SizedBox(height: 12),
 
-            // FSR Sensor Card
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text("FSR Force Sensor", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    const SizedBox(height: 5),
-                    Text("Raw ADC: ${_data['fsr_raw']}"),
-                    Text("Average ADC: ${_data['fsr_avg']}"),
-                    Text("Voltage: ${_data['fsr_v']} mV"),
-                  ],
+            // FSR402 / RFP602 Sensor Section
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'FSR402 / RFP602 Force Sensor',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                 ),
-              ),
+                Text(
+                  '${s.fsrDepthPct.toStringAsFixed(0)}%',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            LinearProgressIndicator(
+              value: s.fsrDepthPct / 100.0,
+              minHeight: 7,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Raw: ${s.fsrRaw}  |  Avg: ${s.fsrAvg.toStringAsFixed(1)}  |  ${s.fsrVoltageMv.toStringAsFixed(1)} mV',
+              style: const TextStyle(fontSize: 12, color: Colors.black87),
             ),
           ],
         ),
