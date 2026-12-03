@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
-import 'package:flserial/flserial.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import '../main.dart';
@@ -657,29 +657,42 @@ class _TreasureHuntV2SensorPortScreenState
   static const Map<String, _MoveDir> _nfcDirectionMap = {};
 
   late final Ticker _ticker;
-  late final FlSerial _serialPort;
-  StreamSubscription? _serialSub;
   final PushController _input = PushController();
   final Random _rng = Random();
   final PressStats _stats = PressStats();
   final _RandomForestClassifier _rfClassifier = _RandomForestClassifier();
 
-  // Direct Serial Port state
-  bool _portConnected = false;
-  String _portStatus = "Tap 'Connect Port' for USB sensor input";
-  String _serialBuffer = '';
+  // ---- Python bridge (pushpoint_bridge.py) ----
+  static const String _bridgeBase = 'http://127.0.0.1:5051';
+  static const Duration _pollInterval = Duration(milliseconds: 80);
+  static const int _staleAfterMs = 1500;
+  final http.Client _http = http.Client();
+  Timer? _pollTimer;
+  bool _polling = false;
+  int _failedPolls = 0;
+  bool _bridgeReachable = false; // the HTTP bridge answers
+  bool _deviceConnected = false; // the bridge has the ESP32 port open
+  String _devicePort = '';
+  String _deviceError = '';
+  bool _sensorsStale = true;
+
+  // Latest readings of the three sensors (shown in the sensor panel)
+  int? _hallRaw;
+  double? _hallDepth; // 0..1
+  bool _hallCal = false;
+  int? _fsrRaw;
+  double? _fsrDepth; // 0..1
+  bool _fsrCal = false;
+  bool _fsrPressed = false;
+  String _nfcUid = 'None';
+  int? _lastNfcEventId;
+  int _nfcTapCount = 0;
+  DateTime? _lastNfcTapAt;
 
   double? _hallBaseline;
   double? _fsrBaseline;
   final List<double> _calHallSamples = [];
   final List<double> _calFsrSamples = [];
-
-  int _hallRaw = 0;
-  double _hallAvg = 0.0;
-  int _fsrRaw = 0;
-  double _fsrAvg = 0.0;
-  String _nfcUid = 'None';
-  String _lastActiveNfcUid = 'None';
 
   bool _sensorSawRelease = false;
   bool _sensorInPress = false;
@@ -811,7 +824,6 @@ class _TreasureHuntV2SensorPortScreenState
   @override
   void initState() {
     super.initState();
-    _serialPort = FlSerial();
     _input.allowed = const [0, 1, 2, 3];
     _input.onDown = _onInputDown;
     _input.onUp = (cell, _) => _onInputUp(cell);
@@ -819,73 +831,68 @@ class _TreasureHuntV2SensorPortScreenState
     _ticker = createTicker(_onTick);
     _buildParkLayout();
     _setupLevel(1);
+    _startBridgePolling();
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
-    _serialSub?.cancel();
-    if (_portConnected) {
-      _serialPort.close();
-    }
-    _serialPort.dispose();
+    _pollTimer?.cancel();
+    _http.close();
     _ticker.dispose();
     _input.dispose();
     super.dispose();
   }
 
   // =========================================================================
-  // Direct Serial Port Telemetry (FlSerial — 1-Channel & 4-Tile Routing)
+  // Sensor input from the Python bridge (pushpoint_bridge.py)
+  //   GET /api/sensors -> Hall + FSR      GET /api/nfc -> NFC taps (event_id)
   // =========================================================================
-  Future<void> _connectSerial() async {
+  void _startBridgePolling() {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(_pollInterval, (_) => _pollBridge());
+    _pollBridge();
+  }
+
+  Future<Map<String, dynamic>?> _getJson(String path) async {
+    final res = await _http
+        .get(Uri.parse('$_bridgeBase$path'))
+        .timeout(const Duration(milliseconds: 700));
+    if (res.statusCode != 200) return null;
+    final body = jsonDecode(res.body);
+    return body is Map<String, dynamic> ? body : null;
+  }
+
+  Future<void> _pollBridge() async {
+    if (_polling) return;
+    _polling = true;
     try {
-      final ports = await FlSerial.availablePorts();
-      if (ports.isEmpty) {
-        if (mounted) {
-          setState(() => _portStatus = 'No serial ports found. Check USB cable.');
-        }
-        return;
+      final results = await Future.wait([
+        _getJson('/api/sensors'),
+        _getJson('/api/nfc'),
+      ]);
+      final sensors = results[0];
+      final nfc = results[1];
+      if (sensors == null || nfc == null) {
+        throw const FormatException('bad bridge reply');
       }
-
-      final targetPort = ports.first;
-      final config = SerialConfig(baudRate: 115200);
-      final ok = await _serialPort.open(targetPort.path, config);
-      if (!ok) {
-        if (mounted) {
-          setState(() => _portStatus = 'Failed to open ${targetPort.path}');
-        }
-        return;
-      }
-
-      _resetCalibration();
-      if (mounted) {
+      _failedPolls = 0;
+      _applyBridgeData(sensors, nfc);
+    } catch (_) {
+      _failedPolls++;
+      if (_failedPolls >= 3 && _bridgeReachable && mounted) {
         setState(() {
-          _portConnected = true;
-          _portStatus = 'Connected: ${targetPort.path} (calibrating...)';
+          _bridgeReachable = false;
+          _deviceConnected = false;
+          _sensorsStale = true;
         });
       }
-
-      _serialSub?.cancel();
-      _serialSub = _serialPort.events.listen((event) {
-        if (event.type == SerialEventType.data && event.data != null) {
-          _serialBuffer += utf8.decode(event.data!, allowMalformed: true);
-          _drainSerialLines();
-        }
-      }, onError: (err) {
-        if (mounted) {
-          setState(() {
-            _portConnected = false;
-            _portStatus = 'Serial error: $err';
-          });
-        }
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() => _portStatus = 'Connection failed: $e');
-      }
+    } finally {
+      _polling = false;
     }
   }
 
+  // Fallback auto-zero (only used while the ESP32 itself is not calibrated).
   void _resetCalibration() {
     _hallBaseline = null;
     _fsrBaseline = null;
@@ -897,184 +904,161 @@ class _TreasureHuntV2SensorPortScreenState
     _sensorPressDir = null;
   }
 
-  void _drainSerialLines() {
-    while (_serialBuffer.contains('\n')) {
-      final idx = _serialBuffer.indexOf('\n');
-      final line = _serialBuffer.substring(0, idx).trim();
-      _serialBuffer = _serialBuffer.substring(idx + 1);
-      _processJsonLine(line);
-    }
-    final trimmed = _serialBuffer.trim();
-    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
-      _serialBuffer = '';
-      _processJsonLine(trimmed);
-    }
-  }
+  num? _asNum(dynamic v) => v is num ? v : null;
 
-  (_MoveDir?, double?) _extractMultiTileReading(Map<String, dynamic> parsed) {
-    final tilesRaw = parsed['tiles'];
-    if (tilesRaw is List && tilesRaw.isNotEmpty) {
-      double bestDepth = -1.0;
-      int bestIdx = -1;
-      for (int i = 0; i < min(4, tilesRaw.length); i++) {
-        final item = tilesRaw[i];
-        double d = 0.0;
-        if (item is num) {
-          d = item.toDouble().clamp(0.0, 1.0);
-        } else if (item is Map) {
-          final rawDepth = item['depth'];
-          if (rawDepth is num) {
-            d = rawDepth.toDouble().clamp(0.0, 1.0);
-          } else {
-            final st = (item['state'] ?? '').toString().toLowerCase();
-            d = st == 'full' ? 1.0 : st == 'half' ? 0.6 : 0.0;
-          }
-        }
-        if (d > bestDepth) {
-          bestDepth = d;
-          bestIdx = i;
-        }
-      }
-      if (bestIdx >= 0 && bestDepth >= 0.0) {
-        return (_MoveDir.fromCell(bestIdx), bestDepth);
-      }
-    }
+  void _applyBridgeData(Map<String, dynamic> s, Map<String, dynamic> n) {
+    if (!mounted) return;
 
-    final explicitDir = _MoveDir.fromDynamic(
-      parsed['tile'] ??
-          parsed['tile_id'] ??
-          parsed['cell'] ??
-          parsed['dir'] ??
-          parsed['direction'],
-    );
-    final explicitDepth = parsed['depth'] is num
-        ? (parsed['depth'] as num).toDouble().clamp(0.0, 1.0)
-        : null;
-    return (explicitDir, explicitDepth);
-  }
+    // ---------- Hall + FSR (from /api/sensors) ----------
+    final deviceConnected = s['connected'] == true;
+    final hallRaw = _asNum(s['hall_raw'])?.toInt();
+    final fsrRaw = _asNum(s['fsr_raw'])?.toInt();
+    final hallPct = _asNum(s['hall_depth_pct'])?.toDouble();
+    final hallCal = s['hall_calibrated'] == true;
+    final fsrCal = s['fsr_calibrated'] == true;
+    final fsrPressed = s['fsr_pressed'] == true;
+    final updated = DateTime.tryParse((s['last_updated'] ?? '').toString());
+    final stale = !deviceConnected ||
+        hallRaw == null ||
+        fsrRaw == null ||
+        updated == null ||
+        DateTime.now().toUtc().difference(updated.toUtc()).inMilliseconds >
+            _staleAfterMs;
 
-  void _processJsonLine(String line) {
-    if (!line.startsWith('{') || !line.endsWith('}')) return;
-    try {
-      final parsed = jsonDecode(line);
-      if (parsed is! Map<String, dynamic>) return;
-
-      final hallRaw = (parsed['hall_raw'] as num?)?.toInt() ?? _hallRaw;
-      final hallAvg =
-          (parsed['hall_avg'] as num?)?.toDouble() ?? hallRaw.toDouble();
-      final fsrRaw = (parsed['fsr_raw'] as num?)?.toInt() ?? _fsrRaw;
-      final fsrAvg =
-          (parsed['fsr_avg'] as num?)?.toDouble() ?? fsrRaw.toDouble();
-      final nfcUid = (parsed['nfc_uid'] ?? 'None').toString().trim();
-
-      final (explicitDir, explicitDepth) = _extractMultiTileReading(parsed);
-
-      if (explicitDepth == null &&
-          (_hallBaseline == null || _fsrBaseline == null)) {
-        _calHallSamples.add(hallAvg);
-        _calFsrSamples.add(fsrAvg);
+    double? hallDepth;
+    double? fsrDepth;
+    if (!stale && hallRaw != null && fsrRaw != null) {
+      // Hall: use the ESP32's calibrated depth when available, otherwise
+      // fall back to an automatic zero from the first 10 samples.
+      if (hallCal && hallPct != null) {
+        hallDepth = (hallPct / 100.0).clamp(0.0, 1.0);
+      } else if (_hallBaseline != null) {
+        hallDepth =
+            ((hallRaw - _hallBaseline!).abs() / _hallFullDelta).clamp(0.0, 1.0);
+      } else {
+        _calHallSamples.add(hallRaw.toDouble());
         if (_calHallSamples.length >= 10) {
           _hallBaseline =
               _calHallSamples.reduce((a, b) => a + b) / _calHallSamples.length;
-          _fsrBaseline =
-              _calFsrSamples.reduce((a, b) => a + b) / _calFsrSamples.length;
-          _portStatus = 'Connected & Calibrated';
         }
       }
-
-      double depth = explicitDepth ?? 0.0;
-      if (explicitDepth == null &&
-          _hallBaseline != null &&
-          _fsrBaseline != null) {
-        final hallNorm =
-            ((hallAvg - _hallBaseline!).abs() / _hallFullDelta).clamp(0.0, 1.0);
-        final fsrNorm = (((fsrAvg - _fsrBaseline!).clamp(0.0, double.infinity)) /
+      // FSR: calibrated -> the ESP32's pressed flag, else automatic zero.
+      if (fsrCal) {
+        fsrDepth = fsrPressed ? 1.0 : 0.0;
+      } else if (_fsrBaseline != null) {
+        fsrDepth = ((fsrRaw - _fsrBaseline!).clamp(0.0, double.infinity) /
                 _fsrFullDelta)
             .clamp(0.0, 1.0);
-        depth = max(hallNorm, fsrNorm);
+      } else {
+        _calFsrSamples.add(fsrRaw.toDouble());
+        if (_calFsrSamples.length >= 10) {
+          _fsrBaseline =
+              _calFsrSamples.reduce((a, b) => a + b) / _calFsrSamples.length;
+        }
       }
+    }
 
-      final state = depth >= 0.85
-          ? 'full'
-          : depth >= 0.40
-              ? 'half'
-              : depth < 0.20
-                  ? 'released'
-                  : 'rising';
+    final ready = hallDepth != null || fsrDepth != null;
+    final depth = max(hallDepth ?? 0.0, fsrDepth ?? 0.0);
+    final state = depth >= 0.85
+        ? 'full'
+        : depth >= 0.40
+            ? 'half'
+            : depth < 0.20
+                ? 'released'
+                : 'rising';
+    final routedDir = _effectiveSensorDir;
+    final routeLabel = _autoAimSensor
+        ? 'Auto-Aim ${routedDir.label}'
+        : 'Manual ${routedDir.label}';
 
-      final routedDir = explicitDir ?? _effectiveSensorDir;
-      final routeLabel = explicitDir != null
-          ? 'HW Tile ${explicitDir.label}'
-          : (_autoAimSensor
-              ? 'Auto-Aim ${routedDir.label}'
-              : 'Manual ${routedDir.label}');
+    // ---------- NFC (from /api/nfc, event based) ----------
+    final nfcEventId = _asNum(n['event_id'])?.toInt() ?? 0;
+    final nfcUidRaw = (n['uid'] ?? '').toString().trim();
+    String? newTapUid;
+    final lastId = _lastNfcEventId;
+    if (lastId == null || nfcEventId < lastId) {
+      // First poll, or the bridge restarted: never replay an old tap.
+      _lastNfcEventId = nfcEventId;
+    } else if (nfcEventId > lastId) {
+      _lastNfcEventId = nfcEventId;
+      if (nfcUidRaw.isNotEmpty) newTapUid = nfcUidRaw;
+    }
 
-      if (!mounted) return;
-      setState(() {
-        _hallRaw = hallRaw;
-        _hallAvg = hallAvg;
-        _fsrRaw = fsrRaw;
-        _fsrAvg = fsrAvg;
-        _nfcUid = nfcUid;
+    setState(() {
+      _bridgeReachable = true;
+      _deviceConnected = deviceConnected;
+      _devicePort = (s['serial_port'] ?? '').toString();
+      _deviceError = (s['last_error'] ?? '').toString();
+      _sensorsStale = stale;
+      _hallRaw = hallRaw;
+      _fsrRaw = fsrRaw;
+      _hallCal = hallCal;
+      _fsrCal = fsrCal;
+      _fsrPressed = fsrPressed;
+      _hallDepth = hallDepth;
+      _fsrDepth = fsrDepth;
+      _nfcUid = nfcUidRaw.isEmpty ? 'None' : nfcUidRaw;
+      if (ready) {
         _sensorDepth = depth;
         _sensorState = state;
         _lastSensorRouteLabel = routeLabel;
-        if (explicitDir != null && depth >= 0.20) {
-          _selectedDir = explicitDir;
-        }
-      });
-
-      if (_phase != _GamePhase.playing || _isPaused || _activeMemoryNote != null) {
-        _lastActiveNfcUid = nfcUid;
-        return;
+      } else {
+        _sensorDepth = 0.0;
+        _sensorState = 'idle';
       }
-
-      final isValidTag = nfcUid.isNotEmpty && nfcUid.toLowerCase() != 'none';
-      if (isValidTag && nfcUid != _lastActiveNfcUid) {
-        _lastActiveNfcUid = nfcUid;
-        final nfcDir = _MoveDir.fromDynamic(
-              parsed['nfc_dir'] ?? parsed['nfc_tile'],
-            ) ??
-            _nfcDirectionMap[nfcUid.toUpperCase()] ??
-            routedDir;
-        _handleResolvedPress(PressResult.full,
-            dir: nfcDir, source: 'Port NFC');
-        return;
-      } else if (!isValidTag) {
-        _lastActiveNfcUid = 'None';
+      if (newTapUid != null) {
+        _nfcTapCount++;
+        _lastNfcTapAt = DateTime.now();
       }
+    });
 
-      if (explicitDepth == null && _hallBaseline == null) return;
-      if (state == 'released') {
-        if (_sensorInPress && _sensorSawRelease) {
-          final peak = _sensorPeakDepth;
-          final pressDir = _sensorPressDir ?? routedDir;
-          _sensorInPress = false;
-          _sensorPeakDepth = 0.0;
-          _sensorPressDir = null;
-          if (peak >= 0.85) {
-            _handleResolvedPress(PressResult.full,
-                dir: pressDir, source: 'Port');
-          } else if (peak >= 0.40) {
-            _handleResolvedPress(PressResult.half,
-                dir: pressDir, source: 'Port');
-          } else {
-            _handleResolvedPress(PressResult.none,
-                dir: pressDir, source: 'Port');
-          }
+    // Ignore input while paused or while a 15-second memory note is open.
+    // Also drop any half-finished press, so the tile must be released before
+    // the next press counts (no phantom press when the note closes).
+    if (_phase != _GamePhase.playing ||
+        _isPaused ||
+        _activeMemoryNote != null) {
+      _sensorSawRelease = false;
+      _sensorInPress = false;
+      _sensorPeakDepth = 0.0;
+      _sensorPressDir = null;
+      return;
+    }
+
+    // An NFC tap counts as one FULL press toward that tag's tile
+    // (see _nfcDirectionMap) or toward the currently aimed direction.
+    final tapUid = newTapUid;
+    if (tapUid != null) {
+      final nfcDir = _nfcDirectionMap[tapUid.toUpperCase()] ?? routedDir;
+      _handleResolvedPress(PressResult.full, dir: nfcDir, source: 'NFC');
+      return;
+    }
+
+    if (!ready) return;
+    if (state == 'released') {
+      if (_sensorInPress && _sensorSawRelease) {
+        final peak = _sensorPeakDepth;
+        final pressDir = _sensorPressDir ?? routedDir;
+        _sensorInPress = false;
+        _sensorPeakDepth = 0.0;
+        _sensorPressDir = null;
+        if (peak >= 0.85) {
+          _handleResolvedPress(PressResult.full,
+              dir: pressDir, source: 'Sensor');
+        } else if (peak >= 0.40) {
+          _handleResolvedPress(PressResult.half,
+              dir: pressDir, source: 'Sensor');
+        } else {
+          _handleResolvedPress(PressResult.none,
+              dir: pressDir, source: 'Sensor');
         }
-        _sensorSawRelease = true;
-      } else if (_sensorSawRelease) {
-        if (!_sensorInPress) {
-          _sensorPressDir = routedDir;
-        } else if (explicitDir != null && depth > _sensorPeakDepth) {
-          _sensorPressDir = explicitDir;
-        }
-        _sensorInPress = true;
-        if (depth > _sensorPeakDepth) _sensorPeakDepth = depth;
       }
-    } catch (_) {
-      // Ignore partial or malformed serial fragments
+      _sensorSawRelease = true;
+    } else if (_sensorSawRelease) {
+      if (!_sensorInPress) _sensorPressDir = routedDir;
+      _sensorInPress = true;
+      if (depth > _sensorPeakDepth) _sensorPeakDepth = depth;
     }
   }
 
@@ -4011,51 +3995,177 @@ class _TreasureHuntV2SensorPortScreenState
     );
   }
 
-  Widget _serialPortBanner() {
+  String get _bridgeStatusText {
+    if (!_bridgeReachable) {
+      return 'Bridge offline - run pushpoint_bridge.py (127.0.0.1:5051)';
+    }
+    if (!_deviceConnected) {
+      return _deviceError.isEmpty
+          ? 'Bridge online - ESP32 not connected'
+          : 'Bridge online - ESP32 not connected ($_deviceError)';
+    }
+    if (_sensorsStale) {
+      return 'ESP32 on $_devicePort - no recent sensor data';
+    }
+    if (_hallDepth == null && _fsrDepth == null) {
+      return 'ESP32 on $_devicePort - zeroing sensors...';
+    }
+    return 'ESP32 connected on $_devicePort';
+  }
+
+  String _ago(DateTime? t) {
+    if (t == null) return 'no tap yet';
+    final s = DateTime.now().difference(t).inSeconds;
+    return s < 1 ? 'just now' : '${s}s ago';
+  }
+
+  Widget _sensorChip({
+    required IconData icon,
+    required String title,
+    required String sub,
+    required String value,
+    required Color accent,
+    double? ratio,
+  }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      width: 215,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accent.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 15, color: accent),
+              const SizedBox(width: 5),
+              Text(title,
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: accent)),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        const TextStyle(fontSize: 10.5, color: Colors.black54)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF3E2723))),
+          if (ratio != null) ...[
+            const SizedBox(height: 4),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: ratio.clamp(0.0, 1.0),
+                minHeight: 6,
+                color: accent,
+                backgroundColor: Colors.black12,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _serialPortBanner() {
+    final reachable = _bridgeReachable;
+    final live = reachable && _deviceConnected && !_sensorsStale;
+    final statusColor = live
+        ? kFullColor
+        : (reachable ? Colors.orange.shade800 : Colors.red.shade700);
+    final usingFallback = live && (!_hallCal || !_fsrCal);
+    String pct(double? d) => d == null ? '--' : '${(d * 100).round()}%';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: const Color(0xFFFFFBF2),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFD7C29E)),
       ),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          Wrap(
+            spacing: 10,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Icon(Icons.usb_rounded,
-                  size: 18, color: _portConnected ? kFullColor : Colors.grey),
-              const SizedBox(width: 6),
-              Text(_portStatus,
-                  style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w600)),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.usb_rounded, size: 18, color: statusColor),
+                  const SizedBox(width: 6),
+                  Text(_bridgeStatusText,
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: statusColor)),
+                ],
+              ),
+              if (live)
+                Text(
+                  'Depth ${(_sensorDepth * 100).round()}% ($_sensorState) '
+                  '• Route: $_lastSensorRouteLabel',
+                  style: const TextStyle(fontSize: 12, color: Colors.black87),
+                ),
+              if (usingFallback)
+                TextButton(
+                  onPressed: () => setState(_resetCalibration),
+                  child: const Text('Re-zero'),
+                ),
             ],
           ),
-          if (!_portConnected)
-            ElevatedButton.icon(
-              onPressed: _connectSerial,
-              icon: const Icon(Icons.usb, size: 16),
-              label: const Text('Connect Port'),
-            )
-          else ...[
-            Text(
-              'Hall: ${_hallAvg.toStringAsFixed(0)} | FSR: ${_fsrAvg.toStringAsFixed(0)} | '
-              'Depth: ${(_sensorDepth * 100).round()}% ($_sensorState) | '
-              'Route: $_lastSensorRouteLabel | NFC: $_nfcUid',
-              style: const TextStyle(fontSize: 12, color: Colors.black87),
-            ),
-            TextButton(
-              onPressed: () => setState(() {
-                _resetCalibration();
-                _portStatus = 'Recalibrating baseline...';
-              }),
-              child: const Text('Zero / Calibrate'),
-            ),
-          ],
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              _sensorChip(
+                icon: Icons.straighten_rounded,
+                title: 'HALL',
+                sub: _hallCal ? 'calibrated' : 'auto-zero',
+                accent: const Color(0xFF1565C0),
+                value: _hallRaw == null
+                    ? 'no data'
+                    : 'raw $_hallRaw • ${pct(_hallDepth)}',
+                ratio: _hallDepth,
+              ),
+              _sensorChip(
+                icon: Icons.touch_app_rounded,
+                title: 'FSR',
+                sub: _fsrCal ? 'calibrated' : 'auto-zero',
+                accent: const Color(0xFFE65100),
+                value: _fsrRaw == null
+                    ? 'no data'
+                    : 'raw $_fsrRaw • ${_fsrPressed ? 'PRESSED' : 'released'}',
+                ratio: _fsrDepth,
+              ),
+              _sensorChip(
+                icon: Icons.nfc_rounded,
+                title: 'NFC',
+                sub: 'taps $_nfcTapCount • ${_ago(_lastNfcTapAt)}',
+                accent: const Color(0xFF6A1B9A),
+                value: _nfcUid == 'None' ? 'No tag yet' : _nfcUid,
+              ),
+            ],
+          ),
         ],
       ),
     );
