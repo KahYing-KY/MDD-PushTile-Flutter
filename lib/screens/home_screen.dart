@@ -12,6 +12,7 @@ import 'treasure_hunt_interim_sensor.dart';
 import "sensor_screen.dart";
 import 'treasure_hunt_v2.dart';
 import 'treasure_hunt_v2_sensor.dart';
+import 'onetile.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -305,6 +306,20 @@ class _HomeScreenState extends State<HomeScreen> {
                           buttonLabel: 'Play Heritage Garden Trail (Sensor)',
                           onPressed: () => _go(const TreasureHuntV2SensorPortScreen()),
                         ),
+
+                         ActionCard(
+                          icon: Icons.touch_app_rounded,
+                          color: kTeal,
+                          title: 'One Tile',
+                          description:
+                              'One-tile prototype. Each detected magnet press '
+                              'moves the player two tiles automatically '
+                              'towards the treasure.',
+                          buttonLabel: 'Play One Tile',
+                          onPressed: () =>
+                              _go(const TreasureHuntV2SensorOneTileScreen()),
+                        ),
+
 
                         ActionCard(
                           icon: Icons.flash_on_rounded,
