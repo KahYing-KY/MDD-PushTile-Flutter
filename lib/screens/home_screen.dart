@@ -10,6 +10,8 @@ import 'dart:async';
 // import 'treasure_hunt_interim_adapt.dart';
 import 'treasure_hunt_interim_sensor.dart';
 import "sensor_screen.dart";
+import 'treasure_hunt_v2.dart';
+import 'treasure_hunt_v2_sensor.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -282,6 +284,28 @@ class _HomeScreenState extends State<HomeScreen> {
                         //       _go(const TwoHandPlayScreen()),
                         // ),
                         
+                        ActionCard(
+                          icon: Icons.festival_rounded,
+                          color: const Color(0xFF8E1B1B),
+                          title: 'Treasure Hunt V2',
+                          description:
+                              'Round up escaped Snorkles and festival goodies across 9 garden zones. '
+                              'Half push moves 1 tile; full push moves 2 tiles and hops decoys.',
+                          buttonLabel: 'Play Heritage Garden Trail',
+                          onPressed: () => _go(const TreasureHuntV2SensorScreen()),
+                        ),
+
+                        ActionCard(
+                          icon: Icons.usb_rounded,
+                          color: const Color(0xFF4A148C),
+                          title: 'Treasure Hunt V2 (Sensor)',
+                          description:
+                              'USB serial port version using direct Hall, FSR, and NFC sensor '
+                              'telemetry with Revel Roundup gameplay.',
+                          buttonLabel: 'Play Heritage Garden Trail (Sensor)',
+                          onPressed: () => _go(const TreasureHuntV2SensorPortScreen()),
+                        ),
+
                         ActionCard(
                           icon: Icons.flash_on_rounded,
                           color: kBlue,

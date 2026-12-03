@@ -3,7 +3,7 @@ import '../main.dart';
 import 'push_input.dart';
 import 'training_session.dart';
 import 'training_history_service.dart';
-import '../Unused/demo_data.dart';
+import 'new_demo_data.dart';
 import '../Unused/hall_sensor_panel.dart';
 
 class ProgressScreen extends StatefulWidget {
@@ -22,14 +22,12 @@ class _ProgressScreenState extends State<ProgressScreen> {
   static const List<String> _activities = [
     'All',
     'Warm-Up',
-    'Interim Demo',
-    'Rhythm Game',
-    'Tic-Tac-Toe',
-    'Hold & Reach',
-    'Sky Burger',
-    'Kitchen Cutter',
     'Treasure Hunt 2.5D',
-    'Cooking Studio',
+    'Treasure Hunt (Sensor)',
+    'Treasure Hunt (Sensor Port)',
+    'Treasure Hunt V2',
+    'Treasure Hunt V2 (Sensor)',
+    'Treasure Hunt V2 (Sensor Port)',
     'Cool-Down',
   ];
 
@@ -54,6 +52,20 @@ class _ProgressScreenState extends State<ProgressScreen> {
     if (day == today) return 'Today';
     if (day == _addDays(today, -1)) return 'Yesterday';
     return _dateText(day);
+  }
+
+  bool _matchesActivity(TrainingSession s, String target) {
+    if (target == 'All') return true;
+    // Keep Treasure Hunt V2 variants distinct so V2 doesn't swallow V2 (Sensor)
+    if (target.startsWith('Treasure Hunt')) {
+      return s.activity == target;
+    }
+    return s.activity == target || s.activity.startsWith('$target ');
+  }
+
+  bool _isMemoryWalkSession(TrainingSession s) {
+    return s.activity.startsWith('Treasure Hunt V2') ||
+        s.activity.startsWith('Singapore Memory Walk');
   }
 
   /// Average accuracy (%) of the sessions that have accuracy, or null.
@@ -84,6 +96,52 @@ class _ProgressScreenState extends State<ProgressScreen> {
       day = _addDays(day, -1);
     }
     return count;
+  }
+
+  /// Parse Singapore Memory Walk milestones from session notes & difficulty.
+  _MemoryWalkProgress _memoryWalkSummary(List<TrainingSession> sessions) {
+    final v2 = sessions.where(_isMemoryWalkSession).toList();
+    int highestChapterCleared = 0;
+    int totalMemories = 0;
+    int totalAmulets = 0;
+    String? latestMrc;
+
+    final chClearedRe = RegExp(r'Chapters:\s*(\d+)/3');
+    final memRe = RegExp(r'Memories:\s*(\d+)');
+    final amuletRe = RegExp(r'Amulets:\s*(\d+)');
+    final mrcRe = RegExp(r'MRC\s*\d');
+
+    for (final s in v2) {
+      if (latestMrc == null) {
+        final m = mrcRe.firstMatch(s.difficulty) ?? mrcRe.firstMatch(s.notes);
+        if (m != null) latestMrc = m.group(0);
+      }
+      final chMatch = chClearedRe.firstMatch(s.notes);
+      if (chMatch != null) {
+        final ch = int.tryParse(chMatch.group(1) ?? '') ?? 0;
+        if (ch > highestChapterCleared) highestChapterCleared = ch;
+      } else if (s.completed && highestChapterCleared < 3) {
+        highestChapterCleared = 3;
+      }
+
+      final memMatch = memRe.firstMatch(s.notes);
+      if (memMatch != null) {
+        totalMemories += int.tryParse(memMatch.group(1) ?? '') ?? 0;
+      }
+
+      final amMatch = amuletRe.firstMatch(s.notes);
+      if (amMatch != null) {
+        totalAmulets += int.tryParse(amMatch.group(1) ?? '') ?? 0;
+      }
+    }
+
+    return _MemoryWalkProgress(
+      sessionCount: v2.length,
+      highestChapterCleared: highestChapterCleared.clamp(0, 3),
+      totalMemoriesCollected: totalMemories,
+      totalAmuletsEarned: totalAmulets,
+      latestMrcLabel: latestMrc,
+    );
   }
 
   /// One point per day: the average accuracy of that day's sessions.
@@ -152,12 +210,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
         animation: history,
         builder: (context, child) {
           final all = history.sessions; // newest first
-          final byActivity = all
-              .where((s) =>
-                  filter == 'All' ||
-                  s.activity == filter ||
-                  s.activity.startsWith('$filter '))
-              .toList();
+          final byActivity =
+              all.where((s) => _matchesActivity(s, filter)).toList();
 
           final today = _dayOf(DateTime.now());
           final rangeStart = rangeDays == 0
@@ -180,7 +234,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
           return Center(
             child: ConstrainedBox(
               constraints:
-                  BoxConstraints(maxWidth: therapistView ? 1000 : 700),
+                  BoxConstraints(maxWidth: therapistView ? 1050 : 720),
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
@@ -244,7 +298,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
               value: filter,
               items: _activities
                   .map((a) => DropdownMenuItem(
-                      value: a, child: Text(a == 'All' ? 'All activities' : a)))
+                      value: a, child: Text(_displayActivityName(a))))
                   .toList(),
               onChanged: (v) {
                 if (v != null) setState(() => filter = v);
@@ -260,6 +314,21 @@ class _ProgressScreenState extends State<ProgressScreen> {
           ),
       ],
     );
+  }
+
+  String _displayActivityName(String a) {
+    switch (a) {
+      case 'All':
+        return 'All activities';
+      case 'Treasure Hunt V2':
+        return 'Memory Walk V2 (Fat Cat)';
+      case 'Treasure Hunt V2 (Sensor)':
+        return 'Memory Walk V2 (Sensor)';
+      case 'Treasure Hunt V2 (Sensor Port)':
+        return 'Memory Walk V2 (Sensor Port)';
+      default:
+        return a;
+    }
   }
 
   Widget _emptyCard(bool noDataAtAll) {
@@ -304,8 +373,14 @@ class _ProgressScreenState extends State<ProgressScreen> {
     DateTime rangeStart,
     DateTime today,
   ) {
+    final memProgress = _memoryWalkSummary(inRange);
+
     return [
       _summaryCard(thisWeek, lastWeek, _streak(all)),
+      if (memProgress.sessionCount > 0) ...[
+        const SizedBox(height: 12),
+        _memoryLanePassportCard(memProgress),
+      ],
       const SizedBox(height: 12),
       _trendCard(inRange, rangeStart, today),
       const SizedBox(height: 12),
@@ -326,6 +401,152 @@ class _ProgressScreenState extends State<ProgressScreen> {
       else
         ..._groupedHistory(inRange),
     ];
+  }
+
+  Widget _memoryLanePassportCard(_MemoryWalkProgress p) {
+    final chapters = [
+      (
+        1,
+        'Ch 1: Culture',
+        'Market Treats & Traditions',
+        Icons.ramen_dining_rounded,
+        const Color(0xFF9E3B1F),
+      ),
+      (
+        2,
+        'Ch 2: SG Life',
+        'Flora & Fauna',
+        Icons.local_florist_rounded,
+        const Color(0xFF2E7D32),
+      ),
+      (
+        3,
+        'Ch 3: Landscapes',
+        'Iconic Landmarks',
+        Icons.location_city_rounded,
+        const Color(0xFF1565C0),
+      ),
+    ];
+
+    return Card(
+      color: const Color(0xFFFFFBF2),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFD9B382), width: 1.4),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor:
+                      const Color(0xFFF59B42).withValues(alpha: 0.2),
+                  child: const Icon(Icons.pets_rounded,
+                      color: Color(0xFF8D3B1E)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Singapore Memory Walk Passport',
+                        style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF4E2A1E)),
+                      ),
+                      Text(
+                        '${p.sessionCount} walk${p.sessionCount == 1 ? '' : 's'}'
+                        '  •  ${p.totalMemoriesCollected} memories'
+                        '  •  ${p.totalAmuletsEarned} amulets'
+                        '${p.latestMrcLabel != null ? '  •  ${p.latestMrcLabel}' : ''}',
+                        style: const TextStyle(
+                            fontSize: 12.5, color: Colors.black54),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                for (int i = 0; i < chapters.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: _chapterBadge(
+                      title: chapters[i].$2,
+                      subtitle: chapters[i].$3,
+                      icon: chapters[i].$4,
+                      color: chapters[i].$5,
+                      cleared: p.highestChapterCleared >= chapters[i].$1,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _chapterBadge({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required bool cleared,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: cleared
+            ? color.withValues(alpha: 0.12)
+            : Colors.black.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: cleared ? color : Colors.black12,
+          width: cleared ? 1.5 : 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18, color: cleared ? color : Colors.black38),
+              const Spacer(),
+              Icon(
+                cleared ? Icons.check_circle_rounded : Icons.lock_outline,
+                size: 16,
+                color: cleared ? kGreen : Colors.black38,
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.bold,
+              color: cleared ? color : Colors.black54,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11, color: Colors.black54),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _summaryCard(List<TrainingSession> thisWeek,
@@ -425,7 +646,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
             if (points.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(child: Text('No scored sessions in this period yet.')),
+                child:
+                    Center(child: Text('No scored sessions in this period yet.')),
               )
             else
               SizedBox(
@@ -654,15 +876,43 @@ class _ProgressScreenState extends State<ProgressScreen> {
           style: TextStyle(fontWeight: FontWeight.bold, color: color));
     }
 
+    final subtitleParts = <String>[
+      time,
+      _fmtDuration(s.durationSeconds),
+      if (s.difficulty.isNotEmpty) s.difficulty,
+      if (!s.completed) 'Stopped early',
+    ];
+
     return Card(
       color: Colors.white,
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        leading: Icon(_iconFor(s.activity), color: color),
-        title: Text(s.activity,
+        leading: CircleAvatar(
+          backgroundColor: color.withValues(alpha: 0.12),
+          child: Icon(_iconFor(s.activity), color: color, size: 22),
+        ),
+        title: Text(_displayActivityName(s.activity),
             style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text('$time  •  ${_fmtDuration(s.durationSeconds)}'
-            '${s.completed ? '' : '  •  Stopped early'}'),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(subtitleParts.join('  •  ')),
+            if (s.notes.isNotEmpty && _isMemoryWalkSession(s))
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(
+                  s.notes,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: color.withValues(alpha: 0.9),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+          ],
+        ),
         trailing: trailing,
       ),
     );
@@ -673,20 +923,18 @@ class _ProgressScreenState extends State<ProgressScreen> {
       return Icons.soup_kitchen_rounded;
     }
     switch (activity) {
-      case 'Interim Demo':
-        return Icons.view_module;
-      case 'Rhythm Game':
-        return Icons.music_note_rounded;
-      case 'Tic-Tac-Toe':
-        return Icons.tag_rounded;
-      case 'Hold & Reach':
-        return Icons.back_hand_rounded;
-      case 'Sky Burger':
-        return Icons.fastfood_rounded;
-      case 'Kitchen Cutter':
-        return Icons.kitchen_rounded;
       case 'Treasure Hunt 2.5D':
         return Icons.castle_rounded;
+      case 'Treasure Hunt (Sensor)':
+        return Icons.castle_rounded;
+      case 'Treasure Hunt (Sensor Port)':
+        return Icons.castle_rounded;
+      case 'Treasure Hunt V2':
+        return Icons.pets_rounded;
+      case 'Treasure Hunt V2 (Sensor)':
+        return Icons.pets_rounded;
+      case 'Treasure Hunt V2 (Sensor Port)':
+        return Icons.explore_rounded;
       default:
         return Icons.flash_on_rounded;
     }
@@ -699,18 +947,18 @@ class _ProgressScreenState extends State<ProgressScreen> {
     switch (activity) {
       case 'Cool-Down':
         return kGreen;
-      case 'Rhythm Game':
-        return Colors.deepPurple;
-      case 'Interim Demo':
-        return Colors.orange;
-      case 'Tic-Tac-Toe':
-        return kTeal;
-      case 'Sky Burger':
-        return Colors.orangeAccent;
-      case 'Kitchen Cutter':
-        return Colors.deepOrange;
       case 'Treasure Hunt 2.5D':
         return Colors.amber;
+      case 'Treasure Hunt (Sensor)':
+        return kTeal;
+      case 'Treasure Hunt (Sensor Port)':
+        return Colors.indigo;
+      case 'Treasure Hunt V2':
+        return const Color(0xFFD96B27);
+      case 'Treasure Hunt V2 (Sensor)':
+        return const Color(0xFF8E1B1B);
+      case 'Treasure Hunt V2 (Sensor Port)':
+        return const Color(0xFF4A148C);
       default:
         return kBlue;
     }
@@ -737,6 +985,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final full = list.fold<int>(0, (a, s) => a + s.fullPresses);
     final half = list.fold<int>(0, (a, s) => a + s.halfPresses);
     final none = list.fold<int>(0, (a, s) => a + s.noPresses);
+    final memProgress = _memoryWalkSummary(list);
 
     return [
       Wrap(
@@ -750,8 +999,18 @@ class _ProgressScreenState extends State<ProgressScreen> {
           _miniStat('Full presses', '$full', kFullColor),
           _miniStat('Half presses', '$half', kHalfColor),
           _miniStat('No press', '$none', kNoneColor),
+          if (memProgress.sessionCount > 0) ...[
+            _miniStat('SG Memories', '${memProgress.totalMemoriesCollected}',
+                const Color(0xFFD96B27)),
+            _miniStat('Hint Amulets', '${memProgress.totalAmuletsEarned}',
+                const Color(0xFFD4920B)),
+          ],
         ],
       ),
+      if (memProgress.sessionCount > 0) ...[
+        const SizedBox(height: 12),
+        _memoryLanePassportCard(memProgress),
+      ],
       const SizedBox(height: 12),
       _pressQualityCard(list),
       const SizedBox(height: 12),
@@ -809,17 +1068,14 @@ class _ProgressScreenState extends State<ProgressScreen> {
   Widget _activityTable(List<TrainingSession> list) {
     final rows = <DataRow>[];
     for (final name in _activities.where((a) => a != 'All')) {
-      final items = list
-          .where((s) =>
-              s.activity == name || s.activity.startsWith('$name '))
-          .toList();
+      final items = list.where((s) => _matchesActivity(s, name)).toList();
       if (items.isEmpty) continue;
       final acc = _avgAccuracy(items);
       final rate = _fullRate(items);
       final avgSeconds =
           items.fold<int>(0, (a, s) => a + s.durationSeconds) ~/ items.length;
       rows.add(DataRow(cells: [
-        DataCell(Text(name)),
+        DataCell(Text(_displayActivityName(name))),
         DataCell(Text('${items.length}')),
         DataCell(Text(acc == null ? '—' : '${acc.toStringAsFixed(1)}%')),
         DataCell(Text(rate == null ? '—' : '${rate.toStringAsFixed(1)}%')),
@@ -846,7 +1102,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       columns: const [
         DataColumn(label: Text('Date')),
         DataColumn(label: Text('Activity')),
-        DataColumn(label: Text('Level / board')),
+        DataColumn(label: Text('Level / Chapter')),
         DataColumn(label: Text('Time'), numeric: true),
         DataColumn(label: Text('Accuracy'), numeric: true),
         DataColumn(label: Text('Full'), numeric: true),
@@ -859,7 +1115,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
         return DataRow(cells: [
           DataCell(Text('${_dateText(s.date)} '
               '${_two(s.date.hour)}:${_two(s.date.minute)}')),
-          DataCell(Text(s.activity)),
+          DataCell(Text(_displayActivityName(s.activity))),
           DataCell(Text(s.difficulty)),
           DataCell(Text(_fmtDuration(s.durationSeconds))),
           DataCell(Text(
@@ -869,7 +1125,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
           DataCell(Text('${s.noPresses}')),
           DataCell(Text(s.completed ? 'Completed' : 'Stopped early')),
           DataCell(ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 200),
+            constraints: const BoxConstraints(maxWidth: 260),
             child: Text(s.notes.isEmpty ? '—' : s.notes,
                 overflow: TextOverflow.ellipsis),
           )),
@@ -877,6 +1133,22 @@ class _ProgressScreenState extends State<ProgressScreen> {
       }).toList(),
     );
   }
+}
+
+class _MemoryWalkProgress {
+  final int sessionCount;
+  final int highestChapterCleared;
+  final int totalMemoriesCollected;
+  final int totalAmuletsEarned;
+  final String? latestMrcLabel;
+
+  const _MemoryWalkProgress({
+    required this.sessionCount,
+    required this.highestChapterCleared,
+    required this.totalMemoriesCollected,
+    required this.totalAmuletsEarned,
+    required this.latestMrcLabel,
+  });
 }
 
 // =============================================================================
